@@ -2,7 +2,12 @@
 <html lang="th" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#090d16">
+    <meta name="color-scheme" content="dark light">
+    <script>
+        (function(){try{if(localStorage.getItem('protrade_theme_v1')==='light'){var r=document.documentElement;r.classList.remove('dark');r.classList.add('light');}}catch(e){}})();
+    </script>
     <title>ProTrade Risk Calc - เครื่องคำนวณ Lot เช็คลิสต์ และบันทึกการเทรด</title>
     <!-- โหลด Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -74,6 +79,203 @@
             filter: invert(0.8);
             cursor: pointer;
         }
+
+        /* ===== ล็อกการซูม / แตะ 2 ครั้ง ===== */
+        html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+        button, a, label, select, input { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+        button { -webkit-user-select: none; user-select: none; }
+
+        /* ===== แก้ข้อความล้นกรอบ ===== */
+        body { overflow-wrap: break-word; min-height: 100vh; min-height: 100dvh;
+               padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+        .grid > *, .flex > * { min-width: 0; }
+        td, th, p { overflow-wrap: break-word; }
+        #res-lot-size, #res-rr-ratio { font-size: clamp(1.5rem, 6vw, 2rem); line-height: 1.1; }
+        #res-risk-primary, #res-reward-primary, #stat-net-usd, #stat-net-thb, #stat-total-trades, #stat-win-rate {
+            font-size: clamp(.95rem, 3.8vw, 1.15rem); overflow-wrap: anywhere; line-height: 1.2; }
+        #pip-info-badge { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; text-align: right; }
+        [id^="tab-btn-"], [id^="tab-btn-"] .truncate {
+            white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.15; text-align: center; }
+        #checklist-items-container span { overflow-wrap: break-word; word-break: normal; }
+        #edit-trade-modal > div { max-height: 92vh; max-height: 92dvh; overflow-y: auto; }
+
+        #usd-thb-rate { width: 4.4rem !important; }
+
+        /* ===== แนวนอนบนมือถือ (จอเตี้ย): ใช้ 2 คอลัมน์ + ไม่ตรึง header ===== */
+        @media (orientation: landscape) and (max-height: 600px) {
+            header { position: static !important; }
+            #page-1, #page-2 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+            #page-1 > :nth-child(1) { grid-column: span 5 / span 5; }
+            #page-1 > :nth-child(2) { grid-column: span 7 / span 7; }
+            #page-2 > :nth-child(1), #page-2 > :nth-child(2) { grid-column: span 6 / span 6; }
+            #checklist-items-container { max-height: 60vh !important; }
+        }
+
+        @media (min-width: 1536px) { .max-w-7xl { max-width: 1560px; } }
+
+        /* ===== รอบ 2: จัดกล่องข้อความ/ช่องกรอกไม่ให้ล้น ===== */
+        input, select { text-overflow: ellipsis; }
+        select { white-space: nowrap; overflow: hidden; }
+        #sl-pips { padding-right: 3.2rem !important; }
+        #risk-percent { padding-right: 1.6rem !important; }
+        #account-balance { padding-left: 1.7rem !important; }
+        #risk-money { padding-left: 1.9rem !important; }
+        #res-risk-pct-badge, #res-reward-pct-badge, #rr-badge { white-space: nowrap; }
+        #page-1 .justify-between, #page-3 .justify-between { flex-wrap: wrap; row-gap: .25rem; column-gap: .5rem; }
+        #page-1 label, #page-3 label { line-height: 1.25; }
+        header .flex-wrap { row-gap: .35rem; }
+        @media (max-width: 480px) {
+            #page-3 .grid.grid-cols-2 > .col-span-2 { grid-column: span 2 / span 2; }
+            #j-checklist, #j-asset, #j-entry, #j-sl, #j-tp, #j-lot, #j-rr, #j-pnl-usd { padding-left: .5rem; padding-right: .5rem; }
+            
+        }
+        
+
+        /* ===== รอบ 3: ระบบขนาดตัวอักษร + ช่องกรอกให้สม่ำเสมอ ===== */
+        /* ระบบขนาดตัวอักษร: ป้าย 11–12px | ช่องกรอก/ปุ่ม 14px | ตัวเลขเด่น 15–18px | ตัวเลข Lot 24–32px */
+        html [class*="text-[9px]"], html [class*="text-[10px]"] { font-size: 11px; }
+        html [class*="text-[11px]"] { font-size: 12px; }
+        html input:not([type="checkbox"]), html select, html textarea { font-size: 14px; }
+        [id^="tab-btn-"] { font-size: 12px !important; }
+        @media (min-width: 1024px) {
+            html [class*="text-[9px]"], html [class*="text-[10px]"] { font-size: 11.5px; }
+            html [class*="text-[11px]"] { font-size: 12.5px; }
+            [id^="tab-btn-"] { font-size: 13px !important; }
+        }
+        .font-mono { font-variant-numeric: tabular-nums; }
+
+        /* ช่องกรอกทั้งหมด: สูงเท่ากัน, ขอบมนเท่ากัน, วันที่/เวลาไม่ล้นกรอบ */
+        html input:not([type="checkbox"]):not(#usd-thb-rate), html select { height: 40px; min-height: 40px; }
+        #btn-dir-buy, #btn-dir-sell { min-height: 40px; }
+        
+        .grid > div > label.block { display: flex; align-items: center; min-height: 26px; }
+        div.flex.items-center.justify-between.mb-1 { min-height: 26px; }
+        #risk-percent-container { align-items: stretch; }
+        #risk-percent-container button, .rr-preset-btn { height: 40px; min-height: 40px; }
+        #risk-money { padding-left: 1.9rem; }
+        #sl-pips, #rr-target, #sl-price, #tp-price { height: 40px; }
+        input[type="date"], input[type="time"] {
+            -webkit-appearance: none; appearance: none; display: block;
+            width: 100% !important; min-width: 0 !important; max-width: 100% !important;
+            text-align: left; line-height: 1.3;
+        }
+        input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value {
+            text-align: left; min-width: 0; margin: 0;
+        }
+        select {
+            -webkit-appearance: none; appearance: none; padding-right: 2.1rem !important;
+            background-repeat: no-repeat; background-position: right .7rem center; background-size: 1rem;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        }
+        input, select, button { transition: border-color .15s, box-shadow .15s, background-color .15s, color .15s; }
+        input:focus, select:focus { box-shadow: 0 0 0 3px rgba(245, 158, 11, .18); }
+        #usd-thb-rate { min-height: 30px; }
+        
+        /* ===== โหมดสว่าง ===== */
+        html.dark { color-scheme: dark; }
+        html.light { color-scheme: light; }
+        html.light .text-white { color: #0f172a; }
+        html.light .bg-rose-500.text-white { color: #ffffff; }
+        html.light input[type="date"]::-webkit-calendar-picker-indicator,
+        html.light input[type="time"]::-webkit-calendar-picker-indicator { filter: none; }
+        html.light ::-webkit-scrollbar-track { background: #e2e8f0; }
+        html.light ::-webkit-scrollbar-thumb { background: #94a3b8; }
+        html.light [class*="divide-slate"] > * { border-color: #e2e8f0 !important; }
+        html.light .from-slate-900 { --tw-gradient-from: #ffffff !important; }
+        html.light .to-slate-900\/95 { --tw-gradient-to: #ffffff !important; }
+        html.light #edit-trade-modal { background-color: rgba(15, 23, 42, .45) !important; }
+        html.light [class*="hover:bg-slate-800"]:hover { background-color: #e2e8f0; }
+        html.light [class*="hover:bg-slate-700"]:hover { background-color: #cbd5e1; }
+        html.light [class*="hover:bg-slate-850"]:hover { background-color: #eef2f7; }
+        html.light [class*="hover:text-white"]:hover { color: #0f172a; }
+        html.light [class*="hover:bg-rose-500"]:hover { background-color: #f43f5e; color: #ffffff; }
+        html.light [class*="hover:bg-sky-500"]:hover, html.light [class*="hover:bg-amber-500"]:hover { color: #0f172a; }
+        html.light [class^="bg-slate-950"], html.light [class*=" bg-slate-950"] {background-color:#f1f5f9;}
+        html.light [class^="bg-slate-900"], html.light [class*=" bg-slate-900"] {background-color:#ffffff;}
+        html.light [class^="bg-slate-850"], html.light [class*=" bg-slate-850"] {background-color:#eef2f7;}
+        html.light [class^="bg-slate-800"], html.light [class*=" bg-slate-800"] {background-color:#e2e8f0;}
+        html.light [class^="bg-slate-700"], html.light [class*=" bg-slate-700"] {background-color:#cbd5e1;}
+        html.light [class^="border-slate-800"], html.light [class*=" border-slate-800"] {border-color:#e2e8f0;}
+        html.light [class^="border-slate-700"], html.light [class*=" border-slate-700"] {border-color:#cbd5e1;}
+        html.light [class^="border-slate-600"], html.light [class*=" border-slate-600"] {border-color:#94a3b8;}
+        html.light [class^="text-slate-100"], html.light [class*=" text-slate-100"],
+        html.light [class^="text-slate-200"], html.light [class*=" text-slate-200"] {color:#1e293b;}
+        html.light [class^="text-slate-300"], html.light [class*=" text-slate-300"] {color:#334155;}
+        html.light [class^="text-slate-400"], html.light [class*=" text-slate-400"],
+        html.light [class^="text-slate-500"], html.light [class*=" text-slate-500"] {color:#64748b;}
+        html.light [class^="text-slate-600"], html.light [class*=" text-slate-600"] {color:#94a3b8;}
+        html.light [class^="text-amber-400"], html.light [class*=" text-amber-400"] {color:#b45309;}
+        html.light [class^="text-emerald-400"], html.light [class*=" text-emerald-400"] {color:#059669;}
+        html.light [class^="text-emerald-300"], html.light [class*=" text-emerald-300"] {color:#047857;}
+        html.light [class^="text-rose-400"], html.light [class*=" text-rose-400"] {color:#e11d48;}
+        html.light [class^="text-rose-300"], html.light [class*=" text-rose-300"] {color:#be123c;}
+        html.light [class^="text-sky-400"], html.light [class*=" text-sky-400"] {color:#0284c7;}
+        html.light [class^="text-sky-300"], html.light [class*=" text-sky-300"] {color:#0369a1;}
+        
+html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {background-color:#f8fafc;}
+        html.light [class^="bg-rose-950"], html.light [class*=" bg-rose-950"] {background-color:#fff1f2;}
+        html.light [class^="bg-emerald-950"], html.light [class*=" bg-emerald-950"] {background-color:#ecfdf5;}
+        html.light [class^="bg-amber-950"], html.light [class*=" bg-amber-950"] {background-color:#fffbeb;}
+        html.light [class^="text-emerald-200"], html.light [class*=" text-emerald-200"] {color:#065f46;}
+        html.light [class^="text-amber-200"], html.light [class*=" text-amber-200"] {color:#92400e;}
+        html.light [class^="text-rose-200"], html.light [class*=" text-rose-200"] {color:#9f1239;}
+        html.light [class^="text-sky-200"], html.light [class*=" text-sky-200"] {color:#075985;}
+        html.light [class^="placeholder-slate-500"], html.light [class*=" placeholder-slate-500"] {}
+        
+        /* ===== โหมดสว่าง รอบ 3: ให้โทนสีสอดคล้องกัน ===== */
+        html.light body[class] { background-color: #e9eef5; }
+        html.light .shadow-xl, html.light .shadow-2xl, html.light .shadow-lg {
+            box-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 10px 24px -12px rgba(15, 23, 42, .16);
+        }
+        html.light .shadow-amber-500\/20, html.light .shadow-emerald-500\/20, html.light .shadow-sky-500\/20 { }
+        html.light header[class] { box-shadow: 0 1px 0 #e2e8f0; }
+        html.light select {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        }
+        html.light input:focus, html.light select:focus { box-shadow: 0 0 0 3px rgba(217, 119, 6, .18); }
+        html.light input::placeholder { color: #94a3b8; }
+        html.light [class*="border-amber-500/35"] { border-color: rgba(217, 119, 6, .45); }
+        html.light .bg-emerald-500\/20 { background-color: rgba(16, 185, 129, .14); }
+        html.light .text-slate-950 { color: #0f172a; }
+        
+        html .text-3xl, html .text-4xl { font-size: clamp(1.5rem, 6vw, 2rem); }
+        html .text-xl { font-size: 1.1rem; }
+        html .text-lg { font-size: 1.05rem; }
+
+        /* ===== แท็บนำทาง: มือถือ = ไอคอน + ชื่อสั้น 1 บรรทัด | จอใหญ่ = ชื่อเต็ม ===== */
+        [id^="tab-btn-"] {
+            flex-direction: column; gap: 3px; position: relative; padding: 7px 4px;
+            min-height: 54px; line-height: 1.1; white-space: nowrap !important; overflow: visible !important;
+        }
+        [id^="tab-btn-"] > i { font-size: 18px; }
+        .tab-short { display: inline; font-size: 12px; white-space: nowrap; }
+        .tab-long { display: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #nav-checklist-badge, #nav-journal-count {
+            display: inline-block !important; position: absolute; top: 4px; right: 6px;
+            font-size: 10px !important; line-height: 16px; min-width: 18px; padding: 0 5px !important;
+            text-align: center; border-radius: 999px;
+        }
+        @media (min-width: 768px) {
+            [id^="tab-btn-"] { flex-direction: row; gap: 8px; min-height: 42px; padding: 8px; }
+            [id^="tab-btn-"] > i { font-size: 15px; }
+            .tab-short { display: none; }
+            .tab-long { display: inline; font-size: 13px; }
+            #nav-checklist-badge, #nav-journal-count { position: static; }
+        }
+
+        /* ===== Header กะทัดรัดบนมือถือ ===== */
+        @media (max-width: 767px) {
+            header > div:first-child { flex-wrap: nowrap; gap: 6px; padding-top: 6px; padding-bottom: 6px; }
+            header h1 { font-size: 13px; line-height: 1.1; white-space: normal !important; overflow: visible !important; }
+            header .bg-gradient-to-br { width: 30px; height: 30px; font-size: 14px; }
+            #rate-box { padding: 3px 6px; gap: 4px; }
+            #usd-thb-rate { width: 3.7rem !important; height: 28px !important; min-height: 28px !important; font-size: 13px !important; padding: 0 6px !important; }
+            #btn-fetch-rate { height: 28px; width: 28px; padding: 0; justify-content: center; }
+            #btn-theme, header button[onclick="shareWebApp()"] { width: 34px; height: 34px; padding: 0; justify-content: center; }
+            [id^="tab-btn-"] { min-height: 46px; padding: 5px 4px; gap: 2px; }
+            [id^="tab-btn-"] > i { font-size: 16px; }
+            #nav-checklist-badge, #nav-journal-count { top: 2px; right: 5px; }
+        }
     </style>
 </head>
 <body class="bg-slate-950 text-slate-200 font-sans min-h-screen flex flex-col antialiased selection:bg-amber-500 selection:text-slate-950 overflow-x-hidden">
@@ -135,7 +337,7 @@
                 </div>
                 <div class="min-w-0">
                     <h1 class="text-sm sm:text-base font-bold text-white tracking-tight leading-tight truncate">
-                        ProTrade <span class="text-amber-400">Risk Calc</span>
+                        <span class="block sm:inline">ProTrade</span> <span class="text-amber-400 block sm:inline">Risk Calc</span>
                     </h1>
                     <p class="text-[10px] text-slate-400 hidden sm:block">คำนวณ Lot • R:R อัตโนมัติ • เช็คลิสต์ • Export Excel</p>
                 </div>
@@ -143,7 +345,7 @@
 
             <!-- แถบอัตราแลกเปลี่ยน USD/THB แบบเรียลไทม์ + ปุ่มแชร์ -->
             <div class="flex items-center gap-1.5 ml-auto sm:ml-0">
-                <div class="flex items-center gap-1 bg-slate-950 px-2 py-1 rounded-xl border border-slate-800">
+                <div id="rate-box" class="flex items-center gap-1 bg-slate-950 px-2 py-1 rounded-xl border border-slate-800">
                     <span class="text-[10px] text-slate-400">1$ =</span>
                     <input type="number" id="usd-thb-rate" value="34.50" step="0.01" oninput="onManualRateChange()" title="แก้ไขเรท USD/THB ได้เอง" class="w-14 bg-slate-900 border border-slate-700 rounded-md px-1.5 py-0.5 text-xs font-mono text-amber-400 font-bold text-right focus:outline-none focus:border-amber-500">
                     <span class="text-[10px] text-slate-400">฿</span>
@@ -153,6 +355,11 @@
                     </button>
                     <span id="rate-updated-time" class="text-[9px] text-slate-500 hidden lg:inline">ค่าเริ่มต้น</span>
                 </div>
+
+                <button type="button" id="btn-theme" onclick="toggleTheme()" title="สลับโหมดมืด / สว่าง" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer">
+                    <i id="theme-icon" class="fa-solid fa-sun text-amber-400 text-xs"></i>
+                    <span id="theme-label" class="hidden md:inline text-[11px]">สว่าง</span>
+                </button>
 
                 <button type="button" onclick="shareWebApp()" title="แชร์ลิงก์เว็บแอป" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer">
                     <i class="fa-solid fa-share-nodes text-amber-400 text-xs"></i>
@@ -167,16 +374,16 @@
                 <div class="grid grid-cols-3 gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
                     <button type="button" id="tab-btn-1" onclick="switchTab(1)" class="py-1.5 sm:py-2 px-2 rounded-lg text-[11px] sm:text-xs font-bold bg-amber-500 text-slate-950 flex items-center justify-center gap-1.5 transition-all cursor-pointer truncate">
                         <i class="fa-solid fa-calculator shrink-0"></i>
-                        <span class="truncate">1. คำนวณ Lot & ความเสี่ยง</span>
+                        <span class="tab-short">คำนวณ</span><span class="tab-long">1. คำนวณ Lot & ความเสี่ยง</span>
                     </button>
                     <button type="button" id="tab-btn-2" onclick="switchTab(2)" class="py-1.5 sm:py-2 px-2 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-400 hover:text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer truncate">
                         <i class="fa-solid fa-clipboard-check shrink-0"></i>
-                        <span class="truncate">2. เช็คลิสต์ & RR</span>
+                        <span class="tab-short">เช็คลิสต์</span><span class="tab-long">2. เช็คลิสต์ & RR</span>
                         <span id="nav-checklist-badge" class="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-rose-500/20 text-rose-400">0%</span>
                     </button>
                     <button type="button" id="tab-btn-3" onclick="switchTab(3)" class="py-1.5 sm:py-2 px-2 rounded-lg text-[11px] sm:text-xs font-semibold text-slate-400 hover:text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer truncate">
                         <i class="fa-solid fa-file-excel shrink-0"></i>
-                        <span class="truncate">3. บันทึก & Excel</span>
+                        <span class="tab-short">บันทึก</span><span class="tab-long">3. บันทึก & Excel</span>
                         <span id="nav-journal-count" class="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-slate-800 text-sky-400">0</span>
                     </button>
                 </div>
@@ -328,9 +535,9 @@
 
                         <div>
                             <label class="block text-[10px] font-semibold text-emerald-400 mb-1">อัตราส่วน R:R (1 : X)</label>
-                            <div class="flex items-center gap-1">
-                                <span class="text-xs font-mono text-slate-400">1:</span>
-                                <input type="number" id="rr-target" value="2.5" min="0.1" step="0.1" oninput="recomputeSlTpFromEntry()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold text-emerald-300 focus:outline-none focus:border-emerald-500">
+                            <div class="relative">
+                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400 pointer-events-none whitespace-nowrap">1 :</span>
+                                <input type="number" id="rr-target" value="2.5" min="0.1" step="0.1" oninput="recomputeSlTpFromEntry()" class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-9 pr-2.5 py-1.5 text-xs font-mono font-bold text-emerald-300 focus:outline-none focus:border-emerald-500">
                             </div>
                         </div>
                     </div>
@@ -737,7 +944,7 @@
 
                     <div class="col-span-2 min-w-0">
                         <label class="block text-[10px] text-slate-400 mb-1">เหตุผลในการเข้าเทรด (Entry Reason)</label>
-                        <input type="text" id="j-reason" list="reason-suggestions" placeholder="เช่น BOS + Demand Zone M15 หรือ Breakout แนวต้าน" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+                        <input type="text" id="j-reason" list="reason-suggestions" placeholder="เช่น BOS + Demand Zone M15" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
                         <datalist id="reason-suggestions">
                             <option value="Break of Structure (BOS) + Demand/Supply">
                             <option value="Trendline Breakout & Retest">
@@ -1966,7 +2173,55 @@
                 .replace(/'/g, '&#039;');
         }
 
+        // =====================================================================
+        // โหมดมืด / สว่าง + ล็อกการซูม
+        // =====================================================================
+        const THEME_KEY = 'protrade_theme_v1';
+
+        function getTheme() {
+            return document.documentElement.classList.contains('light') ? 'light' : 'dark';
+        }
+
+        function applyTheme(theme) {
+            const root = document.documentElement;
+            root.classList.toggle('light', theme === 'light');
+            root.classList.toggle('dark', theme !== 'light');
+            const icon = document.getElementById('theme-icon');
+            const label = document.getElementById('theme-label');
+            if (icon) icon.className = theme === 'light' ? 'fa-solid fa-moon text-indigo-500 text-xs' : 'fa-solid fa-sun text-amber-400 text-xs';
+            if (label) label.textContent = theme === 'light' ? 'มืด' : 'สว่าง';
+            const meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', theme === 'light' ? '#f1f5f9' : '#090d16');
+        }
+
+        function toggleTheme() {
+            const next = getTheme() === 'light' ? 'dark' : 'light';
+            applyTheme(next);
+            try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+        }
+
+        // กันซูมด้วยการแตะ 2 ครั้ง (นอกปุ่ม/ช่องกรอก) และการถ่างนิ้วบน iOS
+        (function lockZoom() {
+            let lastTouchEnd = 0;
+            document.addEventListener('touchmove', function (e) {
+                if (e.touches && e.touches.length > 1) e.preventDefault();
+            }, { passive: false });
+            document.addEventListener('wheel', function (e) {
+                if (e.ctrlKey) e.preventDefault();
+            }, { passive: false });
+            document.addEventListener('touchend', function (e) {
+                const now = Date.now();
+                const interactive = e.target.closest && e.target.closest('button, a, input, select, textarea, label');
+                if (now - lastTouchEnd <= 300 && !interactive) e.preventDefault();
+                lastTouchEnd = now;
+            }, { passive: false });
+            ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (ev) {
+                document.addEventListener(ev, function (e) { e.preventDefault(); });
+            });
+        })();
+
         window.onload = function() {
+            applyTheme(getTheme());
             loadSavedRate();
             loadChecklist();
             onAssetChange();
