@@ -829,6 +829,66 @@ html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {backg
         <!-- ================================================================= -->
         <div id="page-3" class="hidden space-y-3.5 sm:space-y-5">
 
+            <!-- ทุนพอร์ตของฉัน (ยอดคงเหลือ = ทุนเริ่มต้น ± ฝาก/ถอน + ผลแพ้ชนะ) -->
+            <div id="account-card" class="bg-slate-900 rounded-2xl border border-slate-800 p-4 sm:p-5 shadow-xl space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+                    <div>
+                        <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-wallet text-emerald-400"></i> ทุนพอร์ตของฉัน
+                        </h2>
+                        <p class="text-[11px] text-slate-400">ยอดคงเหลือ = ทุนเริ่มต้น ± ฝาก/ถอน + ผลแพ้ชนะที่ปิดแล้ว</p>
+                    </div>
+                    <label class="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none">
+                        <input type="checkbox" id="acct-autosync" onchange="toggleAccountSync(this)" class="w-4 h-4 accent-emerald-500 cursor-pointer shrink-0">
+                        <span>ใช้ยอดคงเหลือเป็นทุนในหน้าคำนวณ Lot</span>
+                    </label>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+                        <div class="text-[10px] text-slate-400">ทุนเริ่มต้น</div>
+                        <div id="acct-sum-start" class="text-sm font-mono font-bold text-slate-200 mt-0.5">-</div>
+                    </div>
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+                        <div class="text-[10px] text-slate-400">ฝาก / ถอน สะสม</div>
+                        <div id="acct-sum-adj" class="text-sm font-mono font-bold text-slate-200 mt-0.5">-</div>
+                    </div>
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+                        <div class="text-[10px] text-slate-400">ผลแพ้ชนะสุทธิ</div>
+                        <div id="acct-sum-net" class="text-sm font-mono font-bold text-slate-200 mt-0.5">-</div>
+                    </div>
+                    <div class="bg-emerald-950/20 border border-emerald-500/30 rounded-xl p-2.5">
+                        <div class="text-[10px] text-emerald-300">ยอดคงเหลือปัจจุบัน</div>
+                        <div id="acct-sum-balance" class="text-sm font-mono font-bold text-emerald-400 mt-0.5">-</div>
+                        <div id="acct-sum-balance-sub" class="text-[10px] font-mono text-slate-400">-</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center justify-between mb-1">
+                            <label for="acct-start" class="text-[11px] text-slate-400">ตั้งทุนเริ่มต้น (<span class="acct-cur-label">USD</span>)</label>
+                            <button type="button" onclick="fillStartFromCalculator()" class="text-[11px] text-sky-400 hover:underline cursor-pointer">ใช้ทุนจากหน้าคำนวณ</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="number" id="acct-start" min="0" step="any" placeholder="เช่น 1000" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                            <button type="button" onclick="saveStartingCapital()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-3.5 rounded-xl shrink-0 cursor-pointer">บันทึกทุน</button>
+                        </div>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center justify-between mb-1">
+                            <label for="acct-adj" class="text-[11px] text-slate-400">ฝาก / ถอน เงินเข้าออกพอร์ต (<span class="acct-cur-label">USD</span>)</label>
+                            <button type="button" onclick="undoLastAdjustment()" class="text-[11px] text-slate-400 hover:text-amber-400 cursor-pointer">ย้อนรายการล่าสุด</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="number" id="acct-adj" min="0" step="any" placeholder="จำนวนเงิน" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+                            <button type="button" onclick="addAdjustment(1)" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs px-3 rounded-xl shrink-0 cursor-pointer">ฝาก</button>
+                            <button type="button" onclick="addAdjustment(-1)" class="bg-rose-500 hover:bg-rose-400 text-white font-bold text-xs px-3 rounded-xl shrink-0 cursor-pointer">ถอน</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- แถบสรุปสถิติพอร์ตด้านบน -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">
@@ -1410,6 +1470,7 @@ html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {backg
                 }
             }
             calculateAll();
+            renderAccount();
         }
 
         function setRiskMode(mode) {
@@ -1919,6 +1980,7 @@ html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {backg
             const rate = parseFloat(document.getElementById('usd-thb-rate').value) || 34.50;
 
             if (navCount) navCount.textContent = journalEntries.length;
+            renderAccount();
 
             let winCount = 0;
             let lossCount = 0;
@@ -2084,6 +2146,7 @@ html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {backg
         // =====================================================================
         function buildExportRows() {
             const rate = parseFloat(document.getElementById('usd-thb-rate').value) || 34.50;
+            const runBal = computeRunningBalances();
             return journalEntries.map((item, idx) => {
                 const pnlUsd = Number(item.pnlUsd) || 0;
                 const pnlThb = Number((pnlUsd * rate).toFixed(2));
@@ -2104,6 +2167,7 @@ html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {backg
                     'สถานะ': item.status || '',
                     'กำไร/ขาดทุน (USD)': pnlUsd,
                     'กำไร/ขาดทุน (THB)': pnlThb,
+                    'ยอดพอร์ตหลังปิดไม้ (USD)': (runBal && runBal[item.id] !== undefined) ? runBal[item.id] : '',
                     'เรท USD/THB': rate,
                     'หมายเหตุ': item.note || ''
                 };
@@ -2220,12 +2284,179 @@ html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {backg
             });
         })();
 
+
+        // =====================================================================
+        // ทุนพอร์ต: ทุนเริ่มต้น ± ฝาก/ถอน + ผลแพ้ชนะที่ปิดแล้ว
+        // =====================================================================
+        const ACCOUNT_KEY = 'protrade_account_v1';
+        let account = { startUSD: null, adjustments: [], autoSync: false };
+
+        function loadAccount() {
+            try {
+                let raw = null;
+                try { raw = localStorage.getItem(ACCOUNT_KEY); } catch (e) {}
+                const sv = JSON.parse(raw);
+                if (sv && typeof sv === 'object') {
+                    account = {
+                        startUSD: (typeof sv.startUSD === 'number' && sv.startUSD >= 0) ? sv.startUSD : null,
+                        adjustments: Array.isArray(sv.adjustments) ? sv.adjustments.filter(a => a && typeof a.amountUSD === 'number') : [],
+                        autoSync: !!sv.autoSync
+                    };
+                }
+            } catch (e) {}
+        }
+
+        function saveAccount() {
+            try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account)); } catch (e) {}
+        }
+
+        function acctRate() { return parseFloat(document.getElementById('usd-thb-rate').value) || 34.50; }
+        function acctToUSD(v) { return state.currency === 'USD' ? v : v / acctRate(); }
+        function acctFromUSD(v) { return state.currency === 'USD' ? v : v * acctRate(); }
+
+        function accountNumbers() {
+            let net = 0;
+            journalEntries.forEach(t => { if (t.status !== 'PENDING') net += Number(t.pnlUsd) || 0; });
+            const adj = account.adjustments.reduce((sum, a) => sum + a.amountUSD, 0);
+            const start = account.startUSD;
+            return { start, adj, net, balance: start === null ? null : start + adj + net };
+        }
+
+        function renderAccount() {
+            if (!document.getElementById('account-card')) return;
+            const rate = acctRate();
+            const n = accountNumbers();
+            const dash = '-';
+
+            document.querySelectorAll('.acct-cur-label').forEach(el => { el.textContent = state.currency; });
+
+            const startEl = document.getElementById('acct-sum-start');
+            const adjEl = document.getElementById('acct-sum-adj');
+            const netEl = document.getElementById('acct-sum-net');
+            const balEl = document.getElementById('acct-sum-balance');
+            const balSub = document.getElementById('acct-sum-balance-sub');
+            const sync = document.getElementById('acct-autosync');
+
+            const colorOf = v => v > 0 ? 'text-emerald-400' : v < 0 ? 'text-rose-400' : 'text-slate-200';
+            const setVal = (el, usd, signed) => {
+                const f = formatMoney(usd, rate, signed);
+                el.textContent = f.primary;
+                el.className = 'text-sm font-mono font-bold mt-0.5 ' + (signed ? colorOf(usd) : 'text-slate-200');
+            };
+
+            if (n.start === null) {
+                startEl.textContent = dash;
+                adjEl.textContent = dash;
+                netEl.textContent = dash;
+                balEl.textContent = dash;
+                balSub.textContent = 'ตั้งทุนเริ่มต้นก่อน';
+                sync.checked = false;
+                sync.disabled = true;
+                return;
+            }
+
+            sync.disabled = false;
+            sync.checked = !!account.autoSync;
+            setVal(startEl, n.start, false);
+            setVal(adjEl, n.adj, true);
+            setVal(netEl, n.net, true);
+
+            const bal = formatMoney(n.balance, rate, false);
+            balEl.textContent = bal.primary;
+            const pct = n.start > 0 ? ((n.balance - n.start - n.adj) / (n.start + Math.max(0, n.adj))) * 100 : 0;
+            const pctSign = pct > 0 ? '+' : '';
+            balSub.textContent = bal.secondary.replace('≈ ', '≈ ') + ' | ผลเทรด ' + pctSign + pct.toFixed(2) + '%';
+            balEl.className = 'text-sm font-mono font-bold mt-0.5 ' + (n.balance < n.start + n.adj ? 'text-rose-400' : 'text-emerald-400');
+
+            if (account.autoSync && n.balance > 0) {
+                const input = document.getElementById('account-balance');
+                const next = Math.round(acctFromUSD(n.balance) * 100) / 100;
+                if (parseFloat(input.value) !== next) {
+                    input.value = next;
+                    calculateAll();
+                }
+            }
+        }
+
+        function saveStartingCapital() {
+            const v = parseFloat(document.getElementById('acct-start').value);
+            if (!(v > 0)) {
+                showToast('กรอกทุนเริ่มต้นให้มากกว่า 0', 'warning');
+                return;
+            }
+            account.startUSD = acctToUSD(v);
+            saveAccount();
+            document.getElementById('acct-start').value = '';
+            renderAccount();
+            showToast('บันทึกทุนเริ่มต้นแล้ว ยอดคงเหลือจะปรับตามผลแพ้ชนะอัตโนมัติ', 'success');
+        }
+
+        function fillStartFromCalculator() {
+            const v = parseFloat(document.getElementById('account-balance').value);
+            if (v > 0) document.getElementById('acct-start').value = v;
+        }
+
+        function addAdjustment(sign) {
+            if (account.startUSD === null) {
+                showToast('ตั้งทุนเริ่มต้นก่อนจึงจะฝาก/ถอนได้', 'warning');
+                return;
+            }
+            const v = parseFloat(document.getElementById('acct-adj').value);
+            if (!(v > 0)) {
+                showToast('กรอกจำนวนเงินที่ฝากหรือถอน', 'warning');
+                return;
+            }
+            account.adjustments.push({
+                id: 'adj-' + Date.now(),
+                date: new Date().toISOString().slice(0, 10),
+                amountUSD: acctToUSD(v) * sign
+            });
+            saveAccount();
+            document.getElementById('acct-adj').value = '';
+            renderAccount();
+            showToast(sign > 0 ? 'บันทึกการฝากเงินแล้ว' : 'บันทึกการถอนเงินแล้ว', 'success');
+        }
+
+        function undoLastAdjustment() {
+            if (account.adjustments.length === 0) {
+                showToast('ยังไม่มีรายการฝาก/ถอนให้ย้อน', 'info');
+                return;
+            }
+            account.adjustments.pop();
+            saveAccount();
+            renderAccount();
+            showToast('ย้อนรายการฝาก/ถอนล่าสุดแล้ว', 'info');
+        }
+
+        function toggleAccountSync(cb) {
+            account.autoSync = cb.checked;
+            saveAccount();
+            renderAccount();
+            if (cb.checked) showToast('หน้าคำนวณ Lot จะใช้ยอดคงเหลือเป็นทุนอัตโนมัติ', 'success');
+        }
+
+        function computeRunningBalances() {
+            if (account.startUSD === null) return null;
+            const adj = account.adjustments.reduce((sum, a) => sum + a.amountUSD, 0);
+            let run = account.startUSD + adj;
+            const map = {};
+            for (let i = journalEntries.length - 1; i >= 0; i--) {
+                const t = journalEntries[i];
+                if (t.status !== 'PENDING') {
+                    run += Number(t.pnlUsd) || 0;
+                    map[t.id] = Number(run.toFixed(2));
+                }
+            }
+            return map;
+        }
+
         window.onload = function() {
             applyTheme(getTheme());
             loadSavedRate();
             loadChecklist();
             onAssetChange();
             setNowDateTimeAndSession();
+            loadAccount();
             loadJournal();
             pullFromCalculator(true);
         };
