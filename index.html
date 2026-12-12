@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProTrade Calc - เครื่องคำนวณ Lot Size, RR และบริหารความเสี่ยง</title>
+    <!-- Meta Tags สำหรับการแชร์ลิงก์ลง Line / Facebook ให้ขึ้นพรีวิวสวยงาม -->
+    <meta name="description" content="เครื่องคำนวณ Lot Size, Risk-to-Reward (RR) และบริหารความเสี่ยงพอร์ตเทรดทองคำ Forex ฟรี ใช้งานง่ายรองรับมือถือ">
+    <meta property="og:title" content="ProTrade Risk Calc - เครื่องคำนวณ Lot Size & RR ออนไลน์">
+    <meta property="og:description" content="คำนวณ Lot Size แม่นยำ รู้จุดคุ้มทุน และจำลองความเสี่ยงพอร์ตเทรดได้ทันที">
+    <meta property="og:type" content="website">
+    <!-- โหลด Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลด Font Awesome สำหรับไอคอน -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- โหลดฟอนต์ Prompt และ Inter จาก Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'Inter', 'sans-serif'],
+                        mono: ['Inter', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e32',
+                            900: '#0f172a',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* ปรับแต่ง Scrollbar ให้เข้ากับธีม Dark Mode */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        /* ซ่อนลูกศรขึ้นลงในช่อง input number */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-200 font-sans min-h-screen antialiased selection:bg-amber-500 selection:text-slate-950">
+
+    <!-- แถบแจ้งเตือนแบบ Toast (แทนการใช้ alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ส่วนหัวของเว็บไซต์ (Header) -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 font-bold text-xl shadow-lg shadow-amber-500/20">
+                    <i class="fa-solid fa-chart-line"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight flex items-center gap-2">
+                        ProTrade <span class="text-amber-400">Risk Calc</span>
+                        <span class="text-[10px] uppercase tracking-wider bg-slate-800 text-sky-400 border border-sky-500/30 px-2 py-0.5 rounded-full font-semibold">PRO</span>
+                    </h1>
+                    <p class="text-xs text-slate-400">เครื่องคำนวณ Lot Size, RR และบริหารความเสี่ยงพอร์ตเทรด</p>
+                </div>
+            </div>
+
+            <!-- ตัวตั้งค่าสกุลเงินบัญชี เรท THB และปุ่มแชร์ลิงก์ -->
+            <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                <div class="flex items-center gap-3 bg-slate-950/80 p-2 rounded-xl border border-slate-800">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs text-slate-400 hidden sm:inline">สกุลเงินพอร์ต:</span>
+                        <div class="flex rounded-lg bg-slate-900 p-0.5 border border-slate-800">
+                            <button type="button" id="btn-curr-usd" onclick="setAccountCurrency('USD')" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-amber-500 text-slate-950 transition-all">USD ($)</button>
+                            <button type="button" id="btn-curr-thb" onclick="setAccountCurrency('THB')" class="px-2.5 py-1 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all">THB (฿)</button>
+                        </div>
+                    </div>
+                    <div class="h-5 w-px bg-slate-800"></div>
+                    <div class="flex items-center gap-1.5">
+                        <label for="usd-thb-rate" class="text-xs text-slate-400 whitespace-nowrap">1 USD =</label>
+                        <input type="number" id="usd-thb-rate" value="34.50" step="0.1" oninput="calculateAll()" class="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-amber-400 font-semibold text-right focus:outline-none focus:border-amber-500">
+                        <span class="text-xs text-slate-400">฿</span>
+                    </div>
+                </div>
+
+                <!-- ปุ่มแชร์ลิงก์เว็บไซต์ให้เพื่อน -->
+                <button type="button" onclick="shareWebApp()" class="bg-sky-500/15 hover:bg-sky-500 text-sky-400 hover:text-slate-950 border border-sky-500/30 px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer">
+                    <i class="fa-solid fa-share-nodes"></i> <span>แชร์เว็บนี้</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- เนื้อหาหลัก (Main Dashboard Grid) -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        
+        <!-- แถวที่ 1: ส่วนกรอกข้อมูล (ซ้าย) และ ส่วนแสดงผลลัพธ์หลัก (ขวา) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- คอลัมน์ซ้าย: Input Panel (5 คอลัมน์บนจอใหญ่) -->
+            <section class="lg:col-span-5 bg-slate-900 rounded-2xl border border-slate-800 p-5 sm:p-6 shadow-xl space-y-5">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3.5">
+                    <h2 class="text-base font-semibold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-amber-400"></i> ตั้งค่าพารามิเตอร์การเทรด
+                    </h2>
+                    <button type="button" onclick="resetDefaults()" class="text-xs text-slate-400 hover:text-amber-400 flex items-center gap-1 transition-colors">
+                        <i class="fa-solid fa-rotate-right"></i> รีเซ็ตค่าเริ่มต้น
+                    </button>
+                </div>
+
+                <!-- 1. เลือกประเภทสินทรัพย์ / คู่เงิน -->
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label for="asset-select" class="text-xs font-medium text-slate-300">สินทรัพย์ / คู่เงิน (Asset / Pair)</label>
+                        <span id="pip-info-badge" class="text-[11px] font-mono text-sky-400 bg-sky-500/10 border border-sky-500/20 px-2 py-0.5 rounded-md">
+                            1 Pip = $1.00 / 1 Lot
+                        </span>
+                    </div>
+                    <select id="asset-select" onchange="onAssetChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white font-medium focus:outline-none focus:border-amber-500 transition-colors cursor-pointer">
+                        <optgroup label="ทองคำและโลหะมีค่า (Metals)">
+                            <option value="XAUUSD" selected>XAUUSD (ทองคำ / Gold)</option>
+                            <option value="XAGUSD">XAGUSD (แร่เงิน / Silver)</option>
+                        </optgroup>
+                        <optgroup label="คู่เงินหลัก (Forex Majors)">
+                            <option value="EURUSD">EURUSD (ยูโร / ดอลลาร์สหรัฐ)</option>
+                            <option value="GBPUSD">GBPUSD (ปอนด์ / ดอลลาร์สหรัฐ)</option>
+                            <option value="AUDUSD">AUDUSD (ดอลลาร์ออสเตรเลีย / ดอลลาร์สหรัฐ)</option>
+                            <option value="NZDUSD">NZDUSD (ดอลลาร์นิวซีแลนด์ / ดอลลาร์สหรัฐ)</option>
+                            <option value="USDJPY">USDJPY (ดอลลาร์สหรัฐ / เยนญี่ปุ่น)</option>
+                            <option value="USDCAD">USDCAD (ดอลลาร์สหรัฐ / ดอลลาร์แคนาดา)</option>
+                            <option value="USDCHF">USDCHF (ดอลลาร์สหรัฐ / ฟรังก์สวิส)</option>
+                        </optgroup>
+                        <optgroup label="คริปโตเคอร์เรนซี (Crypto)">
+                            <option value="BTCUSD">BTCUSD (บิตคอยน์ / Bitcoin)</option>
+                            <option value="ETHUSD">ETHUSD (อีเธอเรียม / Ethereum)</option>
+                        </optgroup>
+                        <optgroup label="กำหนดเอง (Custom)">
+                            <option value="CUSTOM">กำหนดค่า Pip Value เอง (Custom)</option>
+                        </optgroup>
+                    </select>
+
+                    <!-- ช่องกำหนด Pip Value เอง (แสดงเฉพาะเมื่อเลือก Custom หรือต้องการปรับ) -->
+                    <div id="custom-pip-box" class="hidden grid-cols-2 gap-3 pt-2 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                        <div>
+                            <label class="text-[11px] text-slate-400 block mb-1">มูลค่า 1 Pip ต่อ 1 Lot ($ USD)</label>
+                            <input type="number" id="custom-pip-value" value="10" step="0.1" oninput="calculateAll()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm font-mono text-white focus:outline-none focus:border-amber-500">
+                        </div>
+                        <div>
+                            <label class="text-[11px] text-slate-400 block mb-1">ขนาด 1 Pip (เช่น 0.0001 หรือ 0.01)</label>
+                            <input type="number" id="custom-pip-size" value="0.0001" step="0.0001" oninput="calculateAll()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm font-mono text-white focus:outline-none focus:border-amber-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. ขนาดพอร์ตการลงทุน (Account Balance) -->
+                <div class="space-y-1.5">
+                    <label for="account-balance" class="text-xs font-medium text-slate-300 flex justify-between">
+                        <span>ขนาดพอร์ตการลงทุน (Account Balance)</span>
+                        <span id="balance-currency-label" class="text-amber-400 font-semibold">USD ($)</span>
+                    </label>
+                    <div class="relative">
+                        <span id="balance-prefix" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono font-semibold">$</span>
+                        <input type="number" id="account-balance" value="1000" min="1" step="any" oninput="calculateAll()" class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-8 pr-4 py-2.5 text-base font-mono font-bold text-white focus:outline-none focus:border-amber-500 transition-colors">
+                    </div>
+                </div>
+
+                <!-- 3. ความเสี่ยงที่ยอมรับได้ (Risk % หรือ Risk Amount) -->
+                <div class="space-y-2 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-medium text-slate-300">ความเสี่ยงต่อไม้ (Risk)</label>
+                        <!-- สลับโหมด % กับ จำนวนเงิน -->
+                        <div class="flex rounded-lg bg-slate-900 p-0.5 border border-slate-800">
+                            <button type="button" id="btn-risk-percent" onclick="setRiskMode('percent')" class="px-2.5 py-1 text-[11px] font-semibold rounded-md bg-sky-500 text-slate-950 transition-all">เปอร์เซ็นต์ (%)</button>
+                            <button type="button" id="btn-risk-money" onclick="setRiskMode('money')" class="px-2.5 py-1 text-[11px] font-semibold rounded-md text-slate-400 hover:text-white transition-all">จำนวนเงิน</button>
+                        </div>
+                    </div>
+
+                    <!-- โหมดกรอกเปอร์เซ็นต์ -->
+                    <div id="risk-percent-container" class="space-y-2">
+                        <div class="relative">
+                            <input type="number" id="risk-percent" value="1" min="0.01" max="100" step="0.1" oninput="calculateAll()" class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-3.5 pr-8 py-2 text-base font-mono font-bold text-amber-400 focus:outline-none focus:border-amber-500">
+                            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono font-bold">%</span>
+                        </div>
+                        <!-- ปุ่มลัด Risk % -->
+                        <div class="grid grid-cols-5 gap-1.5">
+                            <button type="button" onclick="setQuickRisk(0.5)" class="py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-mono font-medium text-slate-300 hover:text-amber-400 transition-all">0.5%</button>
+                            <button type="button" onclick="setQuickRisk(1)" class="py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-mono font-medium text-slate-300 hover:text-amber-400 transition-all">1%</button>
+                            <button type="button" onclick="setQuickRisk(2)" class="py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-mono font-medium text-slate-300 hover:text-amber-400 transition-all">2%</button>
+                            <button type="button" onclick="setQuickRisk(3)" class="py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-mono font-medium text-slate-300 hover:text-amber-400 transition-all">3%</button>
+                            <button type="button" onclick="setQuickRisk(5)" class="py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-mono font-medium text-rose-400 hover:bg-rose-500/10 transition-all">5%</button>
+                        </div>
+                    </div>
+
+                    <!-- โหมดกรอกจำนวนเงินความเสี่ยงโดยตรง -->
+                    <div id="risk-money-container" class="hidden">
+                        <div class="relative">
+                            <span id="risk-money-prefix" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono font-semibold">$</span>
+                            <input type="number" id="risk-money" value="10" min="0.1" step="any" oninput="calculateAll()" class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-8 pr-4 py-2 text-base font-mono font-bold text-amber-400 focus:outline-none focus:border-amber-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. ทิศทางการเทรด (Buy / Sell) -->
+                <div class="space-y-1.5">
+                    <label class="text-xs font-medium text-slate-300">ทิศทางการเปิดออเดอร์ (Order Direction)</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" id="btn-dir-buy" onclick="setDirection('BUY')" class="py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/20 transition-all">
+                            <i class="fa-solid fa-arrow-trend-up"></i> BUY (Long)
+                        </button>
+                        <button type="button" id="btn-dir-sell" onclick="setDirection('SELL')" class="py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-slate-950 text-slate-400 border border-slate-800 hover:border-rose-500/50 hover:text-rose-400 transition-all">
+                            <i class="fa-solid fa-arrow-trend-down"></i> SELL (Short)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 5. ราคาเข้าเทรด (Entry Price) -->
+                <div class="space-y-1.5">
+                    <label for="entry-price" class="text-xs font-medium text-slate-300">ราคาเข้าเทรด (Entry Price)</label>
+                    <input type="number" id="entry-price" value="2650.00" step="any" oninput="calculateAll()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-base font-mono font-bold text-white focus:outline-none focus:border-sky-500 transition-colors">
+                </div>
+
+                <!-- 6. Stop Loss (สลับกรอก ราคา SL หรือ ระยะ Pips/Points) -->
+                <div class="space-y-2 bg-rose-950/20 p-3.5 rounded-xl border border-rose-500/20">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-semibold text-rose-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-shield-halved"></i> จุดตัดขาดทุน (Stop Loss)
+                        </label>
+                        <div class="flex rounded-lg bg-slate-950 p-0.5 border border-slate-800">
+                            <button type="button" id="btn-sl-price" onclick="setSlMode('price')" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-rose-500 text-white transition-all">ราคา (Price)</button>
+                            <button type="button" id="btn-sl-pips" onclick="setSlMode('pips')" class="px-2 py-0.5 text-[11px] font-semibold rounded-md text-slate-400 hover:text-white transition-all">ระยะ Pips</button>
+                        </div>
+                    </div>
+
+                    <div id="sl-price-container">
+                        <input type="number" id="sl-price" value="2645.00" step="any" oninput="calculateAll()" class="w-full bg-slate-950 border border-rose-500/40 rounded-xl px-3.5 py-2 text-base font-mono font-bold text-rose-300 focus:outline-none focus:border-rose-500">
+                    </div>
+
+                    <div id="sl-pips-container" class="hidden">
+                        <div class="relative">
+                            <input type="number" id="sl-pips" value="500" min="0.1" step="any" oninput="calculateAll()" class="w-full bg-slate-950 border border-rose-500/40 rounded-xl pl-3.5 pr-14 py-2 text-base font-mono font-bold text-rose-300 focus:outline-none focus:border-rose-500">
+                            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-rose-400">Pips</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 7. Take Profit (สลับกรอก ราคา TP หรือ เป้าหมาย RR) -->
+                <div class="space-y-2 bg-emerald-950/20 p-3.5 rounded-xl border border-emerald-500/20">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-bullseye"></i> จุดทำกำไร (Take Profit)
+                        </label>
+                        <div class="flex rounded-lg bg-slate-950 p-0.5 border border-slate-800">
+                            <button type="button" id="btn-tp-price" onclick="setTpMode('price')" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-500 text-slate-950 transition-all">ราคา (Price)</button>
+                            <button type="button" id="btn-tp-rr" onclick="setTpMode('rr')" class="px-2 py-0.5 text-[11px] font-semibold rounded-md text-slate-400 hover:text-white transition-all">เป้าหมาย RR</button>
+                        </div>
+                    </div>
+
+                    <div id="tp-price-container">
+                        <input type="number" id="tp-price" value="2662.50" step="any" oninput="calculateAll()" class="w-full bg-slate-950 border border-emerald-500/40 rounded-xl px-3.5 py-2 text-base font-mono font-bold text-emerald-300 focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <div id="tp-rr-container" class="hidden space-y-2">
+                        <div class="relative flex items-center">
+                            <span class="absolute left-3.5 text-sm font-mono font-bold text-emerald-400">1 :</span>
+                            <input type="number" id="tp-rr" value="2.5" min="0.1" step="0.1" oninput="calculateAll()" class="w-full bg-slate-950 border border-emerald-500/40 rounded-xl pl-10 pr-12 py-2 text-base font-mono font-bold text-emerald-300 focus:outline-none focus:border-emerald-500">
+                            <span class="absolute right-3.5 text-xs font-mono text-emerald-400">RR</span>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <button type="button" onclick="setQuickRR(1.5)" class="py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-emerald-400">1 : 1.5</button>
+                            <button type="button" onclick="setQuickRR(2)" class="py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-emerald-400">1 : 2</button>
+                            <button type="button" onclick="setQuickRR(3)" class="py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-emerald-400">1 : 3</button>
+                            <button type="button" onclick="setQuickRR(5)" class="py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-mono text-emerald-400">1 : 5</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- แจ้งเตือนความผิดพลาดของการตั้งราคา (Validation Alert) -->
+                <div id="validation-alert" class="hidden bg-rose-500/10 border border-rose-500/40 text-rose-300 px-3.5 py-2.5 rounded-xl text-xs flex items-start gap-2">
+                    <i class="fa-solid fa-triangle-exclamation text-rose-400 mt-0.5"></i>
+                    <span id="validation-message">กรุณาตรวจสอบราคา Entry, SL และ TP ให้สอดคล้องกับทิศทาง Buy/Sell</span>
+                </div>
+
+            </section>
+
+            <!-- คอลัมน์ขวา: Result Dashboard (7 คอลัมน์บนจอใหญ่) -->
+            <section class="lg:col-span-7 space-y-6">
+                
+                <!-- การ์ดหลัก: Recommended Lot Size & Risk-to-Reward -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    
+                    <!-- การ์ด 1: ขนาด Lot ที่แนะนำ -->
+                    <div class="bg-gradient-to-br from-slate-900 to-slate-900/90 rounded-2xl border border-amber-500/30 p-5 shadow-xl relative overflow-hidden">
+                        <div class="absolute -right-6 -top-6 w-24 h-24 bg-amber-500/10 rounded-full blur-2xl pointer-events-none"></div>
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <span class="text-xs font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-layer-group"></i> ขนาด Lot ที่แนะนำ
+                                </span>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Recommended Position Size</p>
+                            </div>
+                            <button type="button" onclick="copyLotSize()" class="bg-amber-500/15 hover:bg-amber-500 text-amber-400 hover:text-slate-950 border border-amber-500/30 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer">
+                                <i class="fa-regular fa-copy"></i> คัดลอก Lot
+                            </button>
+                        </div>
+
+                        <div class="my-4 flex items-baseline gap-2">
+                            <span id="res-lot-size" class="text-4xl sm:text-5xl font-extrabold font-mono text-white tracking-tight">0.02</span>
+                            <span class="text-sm font-semibold text-amber-400">Standard Lots</span>
+                        </div>
+
+                        <!-- แยกย่อย Standard / Mini / Micro Lot -->
+                        <div class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-800/80 text-center">
+                            <div class="bg-slate-950/70 rounded-lg p-2">
+                                <div class="text-[10px] text-slate-400">Standard (1.0)</div>
+                                <div id="res-std-lot" class="text-xs font-mono font-bold text-slate-200 mt-0.5">0.02</div>
+                            </div>
+                            <div class="bg-slate-950/70 rounded-lg p-2">
+                                <div class="text-[10px] text-slate-400">Mini (0.1)</div>
+                                <div id="res-mini-lot" class="text-xs font-mono font-bold text-sky-400 mt-0.5">0.20</div>
+                            </div>
+                            <div class="bg-slate-950/70 rounded-lg p-2">
+                                <div class="text-[10px] text-slate-400">Micro (0.01)</div>
+                                <div id="res-micro-lot" class="text-xs font-mono font-bold text-amber-400 mt-0.5">2.00</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- การ์ด 2: อัตราส่วน Risk-to-Reward (RR) -->
+                    <div class="bg-gradient-to-br from-slate-900 to-slate-900/90 rounded-2xl border border-slate-800 p-5 shadow-xl flex flex-col justify-between">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <span class="text-xs font-semibold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-scale-balanced"></i> Risk : Reward Ratio
+                                </span>
+                                <p class="text-[11px] text-slate-400 mt-0.5">ความคุ้มค่าต่อความเสี่ยง</p>
+                            </div>
+                            <span id="rr-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                ดีมาก (คุ้มเสี่ยง)
+                            </span>
+                        </div>
+
+                        <div class="my-4 flex items-baseline gap-2">
+                            <span class="text-2xl font-bold font-mono text-slate-400">1 :</span>
+                            <span id="res-rr-ratio" class="text-4xl sm:text-5xl font-extrabold font-mono text-emerald-400 tracking-tight">2.50</span>
+                        </div>
+
+                        <!-- แถบกราฟิกแสดงสัดส่วน Risk vs Reward -->
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between text-[11px] font-mono">
+                                <span class="text-rose-400 font-semibold">Risk (<span id="bar-risk-pct">28.6%</span>)</span>
+                                <span class="text-emerald-400 font-semibold">Reward (<span id="bar-reward-pct">71.4%</span>)</span>
+                            </div>
+                            <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden flex p-0.5 border border-slate-800">
+                                <div id="bar-risk-fill" style="width: 28.6%" class="bg-rose-500 h-full rounded-l-full transition-all duration-300"></div>
+                                <div id="bar-reward-fill" style="width: 71.4%" class="bg-emerald-500 h-full rounded-r-full transition-all duration-300"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- การ์ดสรุปตัวเลขทางการเงิน (Financial Summary Grid) -->
+                <div class="bg-slate-900 rounded-2xl border border-slate-800 p-5 shadow-xl space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                        <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-wallet text-sky-400"></i> สรุปตัวเลขทางการเงินและระยะทางราคา
+                        </h3>
+                        <button type="button" onclick="saveTradePlan()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-lg shadow-sky-500/20 transition-all cursor-pointer">
+                            <i class="fa-solid fa-bookmark"></i> บันทึกแผนการเทรดนี้
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <!-- กล่องขาดทุนสูงสุด (Risk Amount) -->
+                        <div class="bg-rose-950/20 border border-rose-500/25 rounded-xl p-3.5">
+                            <div class="flex justify-between items-center text-xs text-rose-300 mb-1">
+                                <span>เงินที่เสี่ยงหากชน SL (Risk)</span>
+                                <span id="res-risk-pct-badge" class="font-mono font-bold bg-rose-500/20 text-rose-400 px-1.5 py-0.5 rounded">-1.00%</span>
+                            </div>
+                            <div id="res-risk-primary" class="text-xl sm:text-2xl font-bold font-mono text-rose-400">-$10.00</div>
+                            <div id="res-risk-secondary" class="text-xs font-mono text-slate-400 mt-0.5">≈ -345.00 THB</div>
+                        </div>
+
+                        <!-- กล่องกำไรคาดหวัง (Potential Profit) -->
+                        <div class="bg-emerald-950/20 border border-emerald-500/25 rounded-xl p-3.5">
+                            <div class="flex justify-between items-center text-xs text-emerald-300 mb-1">
+                                <span>กำไรคาดหวังหากถึง TP (Reward)</span>
+                                <span id="res-reward-pct-badge" class="font-mono font-bold bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded">+2.50%</span>
+                            </div>
+                            <div id="res-reward-primary" class="text-xl sm:text-2xl font-bold font-mono text-emerald-400">+$25.00</div>
+                            <div id="res-reward-secondary" class="text-xs font-mono text-slate-400 mt-0.5">≈ +862.50 THB</div>
+                        </div>
+                    </div>
+
+                    <!-- รายละเอียดปลีกย่อย 4 ช่อง -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                        <div class="bg-slate-950/80 border border-slate-800/80 rounded-xl p-3">
+                            <div class="text-[11px] text-slate-400">ระยะ SL (Pips / Pts)</div>
+                            <div id="res-sl-dist" class="text-sm font-mono font-bold text-rose-400 mt-1">500 Pips</div>
+                            <div id="res-sl-points" class="text-[10px] font-mono text-slate-500">5.00 จุดราคา</div>
+                        </div>
+                        <div class="bg-slate-950/80 border border-slate-800/80 rounded-xl p-3">
+                            <div class="text-[11px] text-slate-400">ระยะ TP (Pips / Pts)</div>
+                            <div id="res-tp-dist" class="text-sm font-mono font-bold text-emerald-400 mt-1">1,250 Pips</div>
+                            <div id="res-tp-points" class="text-[10px] font-mono text-slate-500">12.50 จุดราคา</div>
+                        </div>
+                        <div class="bg-slate-950/80 border border-slate-800/80 rounded-xl p-3">
+                            <div class="text-[11px] text-slate-400">พอร์ตคงเหลือหากแพ้</div>
+                            <div id="res-bal-loss" class="text-sm font-mono font-bold text-slate-200 mt-1">$990.00</div>
+                            <div id="res-bal-loss-sub" class="text-[10px] font-mono text-slate-500">ลดลง 1.00%</div>
+                        </div>
+                        <div class="bg-slate-950/80 border border-slate-800/80 rounded-xl p-3">
+                            <div class="text-[11px] text-slate-400">พอร์ตเติบโตหากชนะ</div>
+                            <div id="res-bal-win" class="text-sm font-mono font-bold text-amber-400 mt-1">$1,025.00</div>
+                            <div id="res-bal-win-sub" class="text-[10px] font-mono text-emerald-500">เพิ่มขึ้น +2.50%</div>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+
+        <!-- แถวที่ 2: ตารางจำลองสถานการณ์และบริหารความเสี่ยง (Risk Management Simulator) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- ตาราง Win Rate vs RR (Breakeven & Expectancy) - 7 คอลัมน์ -->
+            <div class="lg:col-span-7 bg-slate-900 rounded-2xl border border-slate-800 p-5 sm:p-6 shadow-xl space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3.5">
+                    <div>
+                        <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-table-cells text-emerald-400"></i> ตารางจำลองความคุ้มค่า (Win Rate vs RR)
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">วิเคราะห์จุดคุ้มทุนและผลกำไรสุทธิที่อัตราชนะ (Win Rate) ระดับต่างๆ</p>
+                    </div>
+                    <div class="bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-xl text-right">
+                        <div class="text-[10px] text-amber-300">จุดคุ้มทุน (Breakeven Win Rate)</div>
+                        <div id="sim-breakeven-rate" class="text-sm font-mono font-extrabold text-amber-400">28.57%</div>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400 bg-slate-950/50">
+                                <th class="py-2.5 px-3 rounded-tl-lg">Win Rate (%)</th>
+                                <th class="py-2.5 px-3">สถานะกลยุทธ์</th>
+                                <th class="py-2.5 px-3 text-right">กำไรสุทธิ (10 ไม้)</th>
+                                <th class="py-2.5 px-3 text-right">กำไรสุทธิ (20 ไม้)</th>
+                                <th class="py-2.5 px-3 text-right rounded-tr-lg">พอร์ตโตขึ้น (20 ไม้)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="winrate-sim-body" class="divide-y divide-slate-800/60 text-xs font-mono">
+                            <!-- สร้างแถวข้อมูลด้วย JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ตารางจำลองการแพ้ติดต่อกัน (Consecutive Loss Drawdown) - 5 คอลัมน์ -->
+            <div class="lg:col-span-5 bg-slate-900 rounded-2xl border border-slate-800 p-5 sm:p-6 shadow-xl space-y-4">
+                <div class="border-b border-slate-800 pb-3.5">
+                    <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-fire-flame-curved text-rose-500"></i> จำลองการแพ้ติดต่อกัน (Drawdown)
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">เตือนสติเรื่อง Overtrade หากเกิด Losing Streak ติดต่อกัน</p>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400 bg-slate-950/50">
+                                <th class="py-2.5 px-3 rounded-tl-lg">แพ้ติดกัน</th>
+                                <th class="py-2.5 px-3 text-right">พอร์ตคงเหลือ (Fixed Risk)</th>
+                                <th class="py-2.5 px-3 text-right rounded-tr-lg">เงินทุนหายไป</th>
+                            </tr>
+                        </thead>
+                        <tbody id="drawdown-sim-body" class="divide-y divide-slate-800/60 text-xs font-mono">
+                            <!-- สร้างแถวข้อมูลด้วย JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-[11px] text-slate-400 flex items-start gap-2.5">
+                    <i class="fa-solid fa-lightbulb text-amber-400 mt-0.5"></i>
+                    <p>คำแนะนำ: การจำกัดความเสี่ยงไว้ที่ <span class="text-amber-400 font-semibold">1% - 2% ต่อไม้</span> จะช่วยให้คุณสามารถทนต่อสภาวะแพ้ติดกัน 10 ครั้งได้โดยที่พอร์ตยังเหลือเงินทุนมากกว่า 80% เพื่อกลับมาทำกำไรใหม่</p>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- แถวที่ 3: บันทึกประวัติแผนการเทรด (Trade Plan History) -->
+        <section class="bg-slate-900 rounded-2xl border border-slate-800 p-5 sm:p-6 shadow-xl space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3.5">
+                <div>
+                    <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-clock-rotate-left text-sky-400"></i> ประวัติแผนการเทรดที่บันทึกไว้ (Trade Plan History)
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">เปรียบเทียบแผนการเทรดและขนาด Lot ของแต่ละคู่เงิน (บันทึกอัตโนมัติในเบราว์เซอร์)</p>
+                </div>
+                <button type="button" id="btn-clear-history" onclick="clearAllHistory()" class="text-xs bg-rose-500/10 hover:bg-rose-500 text-rose-400 hover:text-white border border-rose-500/30 px-3 py-1.5 rounded-xl font-medium flex items-center gap-1.5 transition-all cursor-pointer">
+                    <i class="fa-solid fa-trash-can"></i> ลบประวัติทั้งหมด
+                </button>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-[11px] uppercase text-slate-400 bg-slate-950/50">
+                            <th class="py-2.5 px-3">เวลา</th>
+                            <th class="py-2.5 px-3">สินทรัพย์</th>
+                            <th class="py-2.5 px-3">ฝั่ง</th>
+                            <th class="py-2.5 px-3 text-right">Entry / SL / TP</th>
+                            <th class="py-2.5 px-3 text-right">Lot Size</th>
+                            <th class="py-2.5 px-3 text-right">ความเสี่ยง (Risk)</th>
+                            <th class="py-2.5 px-3 text-right">กำไรคาดหวัง</th>
+                            <th class="py-2.5 px-3 text-center">RR</th>
+                            <th class="py-2.5 px-3 text-center">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-table-body" class="divide-y divide-slate-800/60 text-xs font-mono">
+                        <!-- แสดงรายการจาก LocalStorage -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ส่วนท้าย (Footer) -->
+    <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-500 border-t border-slate-900 mt-8">
+        <p>ProTrade Risk Calc — เครื่องมือช่วยคำนวณการบริหารความเสี่ยง (Position Sizing & Risk Management) สำหรับนักเทรด</p>
+        <p class="mt-1 text-[11px] text-slate-600">หมายเหตุ: มูลค่าต่อ Pip/Point อาจแตกต่างกันเล็กน้อยตาม Contract Size ของแต่ละโบรกเกอร์ โปรดตรวจสอบสเปคสัญญาก่อนเทรดจริง</p>
+    </footer>
+
+    <!-- JavaScript ควบคุมการทำงานทั้งหมด -->
+    <script>
+        // ข้อมูลตั้งต้นของสินทรัพย์แต่ละประเภท
+        // pipSize: ขนาดของ 1 Pip (เช่น ทองคำ 0.01 = 1 pip, คู่เงินทั่วไป 0.0001 = 1 pip, JPY 0.01 = 1 pip)
+        // pipValuePerLotUSD: มูลค่าเงินดอลลาร์ต่อ 1 Pip เมื่อออก 1.00 Standard Lot
+        // defaultEntry, defaultSL, defaultTP: ตัวอย่างราคาเริ่มต้นเมื่อเปลี่ยนสินทรัพย์
+        const ASSET_CONFIG = {
+            XAUUSD: { name: 'XAUUSD (Gold)', pipSize: 0.01, pipValuePerLotUSD: 1.0, decimals: 2, defaultEntry: 2650.00, defaultSL: 2645.00, defaultTP: 2662.50, desc: '1 Pip (0.01) = $1.00 | 1 จุด (1.00) = $100' },
+            XAGUSD: { name: 'XAGUSD (Silver)', pipSize: 0.001, pipValuePerLotUSD: 5.0, decimals: 3, defaultEntry: 31.500, defaultSL: 31.200, defaultTP: 32.250, desc: '1 Pip (0.001) = $5.00 / 1 Lot' },
+            EURUSD: { name: 'EURUSD', pipSize: 0.0001, pipValuePerLotUSD: 10.0, decimals: 5, defaultEntry: 1.08500, defaultSL: 1.08200, defaultTP: 1.09250, desc: '1 Pip (0.0001) = $10.00 / 1 Lot' },
+            GBPUSD: { name: 'GBPUSD', pipSize: 0.0001, pipValuePerLotUSD: 10.0, decimals: 5, defaultEntry: 1.27500, defaultSL: 1.27100, defaultTP: 1.28500, desc: '1 Pip (0.0001) = $10.00 / 1 Lot' },
+            AUDUSD: { name: 'AUDUSD', pipSize: 0.0001, pipValuePerLotUSD: 10.0, decimals: 5, defaultEntry: 0.65500, defaultSL: 0.65200, defaultTP: 0.66250, desc: '1 Pip (0.0001) = $10.00 / 1 Lot' },
+            NZDUSD: { name: 'NZDUSD', pipSize: 0.0001, pipValuePerLotUSD: 10.0, decimals: 5, defaultEntry: 0.60500, defaultSL: 0.60200, defaultTP: 0.61250, desc: '1 Pip (0.0001) = $10.00 / 1 Lot' },
+            USDJPY: { name: 'USDJPY', pipSize: 0.01, pipValuePerLotUSD: 6.67, decimals: 3, defaultEntry: 150.000, defaultSL: 149.500, defaultTP: 151.250, desc: '1 Pip (0.01) ≈ $6.67 / 1 Lot (อิงเรท 150)' },
+            USDCAD: { name: 'USDCAD', pipSize: 0.0001, pipValuePerLotUSD: 7.35, decimals: 5, defaultEntry: 1.36000, defaultSL: 1.35700, defaultTP: 1.36750, desc: '1 Pip (0.0001) ≈ $7.35 / 1 Lot (อิงเรท 1.36)' },
+            USDCHF: { name: 'USDCHF', pipSize: 0.0001, pipValuePerLotUSD: 11.35, decimals: 5, defaultEntry: 0.88000, defaultSL: 0.87700, defaultTP: 0.88750, desc: '1 Pip (0.0001) ≈ $11.35 / 1 Lot (อิงเรท 0.88)' },
+            BTCUSD: { name: 'BTCUSD', pipSize: 1.0, pipValuePerLotUSD: 1.0, decimals: 2, defaultEntry: 95000.00, defaultSL: 94000.00, defaultTP: 97500.00, desc: '1 Pip ($1.00) = $1.00 / 1 Lot (1 BTC)' },
+            ETHUSD: { name: 'ETHUSD', pipSize: 0.1, pipValuePerLotUSD: 1.0, decimals: 2, defaultEntry: 3400.00, defaultSL: 3320.00, defaultTP: 3600.00, desc: '1 Pip ($0.10) = $1.00 / 1 Lot (10 ETH)' },
+            CUSTOM: { name: 'Custom Asset', pipSize: 0.0001, pipValuePerLotUSD: 10.0, decimals: 4, defaultEntry: 1.0000, defaultSL: 0.9950, defaultTP: 1.0125, desc: 'กำหนด Pip Size และ Pip Value เอง' }
+        };
+
+        // สถานะปัจจุบันของแอปพลิเคชัน (Application State)
+        let state = {
+            currency: 'USD',     // 'USD' หรือ 'THB'
+            riskMode: 'percent', // 'percent' หรือ 'money'
+            direction: 'BUY',    // 'BUY' หรือ 'SELL'
+            slMode: 'price',     // 'price' หรือ 'pips'
+            tpMode: 'price',     // 'price' หรือ 'rr'
+            lastResult: null     // เก็บผลลัพธ์ล่าสุดสำหรับบันทึกประวัติและ Copy
+        };
+
+        const STORAGE_KEY = 'protrade_risk_calc_history_v1';
+
+        // ฟังก์ชันจัดรูปแบบตัวเลขทศนิยมพร้อมลูกน้ำ
+        function formatNumber(num, decimals = 2) {
+            if (isNaN(num) || !isFinite(num)) return '0.00';
+            return Number(num).toLocaleString('en-US', {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            });
+        }
+
+        // แสดงการแจ้งเตือนแบบ Toast (ไม่ใช้ alert)
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const bgClass = type === 'success' ? 'bg-emerald-500 text-slate-950' : 
+                            type === 'info' ? 'bg-sky-500 text-slate-950' : 'bg-rose-500 text-white';
+            const iconClass = type === 'success' ? 'fa-circle-check' : 
+                              type === 'info' ? 'fa-circle-info' : 'fa-circle-exclamation';
+
+            toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-2xl font-semibold text-xs sm:text-sm flex items-center gap-2.5 transform transition-all duration-300 translate-y-4 opacity-0 pointer-events-auto`;
+            toast.innerHTML = `<i class="fa-solid ${iconClass} text-base"></i><span>${message}</span>`;
+            
+            container.appendChild(toast);
+            
+            // Animation เข้า
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-4', 'opacity-0');
+            });
+
+            // ลบออกอัตโนมัติหลัง 3 วินาที
+            setTimeout(() => {
+                toast.classList.add('translate-y-4', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // เปลี่ยนสกุลเงินพอร์ต (USD / THB)
+        function setAccountCurrency(curr) {
+            state.currency = curr;
+            const btnUsd = document.getElementById('btn-curr-usd');
+            const btnThb = document.getElementById('btn-curr-thb');
+            const balLabel = document.getElementById('balance-currency-label');
+            const balPrefix = document.getElementById('balance-prefix');
+            const riskMoneyPrefix = document.getElementById('risk-money-prefix');
+            const balanceInput = document.getElementById('account-balance');
+            const rate = parseFloat(document.getElementById('usd-thb-rate').value) || 34.5;
+
+            if (curr === 'USD') {
+                btnUsd.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-amber-500 text-slate-950 transition-all';
+                btnThb.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all';
+                balLabel.textContent = 'USD ($)';
+                balPrefix.textContent = '$';
+                riskMoneyPrefix.textContent = '$';
+                // แปลงค่าพอร์ตตัวอย่างอัตโนมัติถ้าเปลี่ยนสลับไปมา
+                if (parseFloat(balanceInput.value) === 34500) balanceInput.value = 1000;
+            } else {
+                btnThb.className = 'px-2.5 py-1 text-xs font-semibold rounded-md bg-amber-500 text-slate-950 transition-all';
+                btnUsd.className = 'px-2.5 py-1 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all';
+                balLabel.textContent = 'THB (฿)';
+                balPrefix.textContent = '฿';
+                riskMoneyPrefix.textContent = '฿';
+                if (parseFloat(balanceInput.value) === 1000) balanceInput.value = Math.round(1000 * rate);
+            }
+            calculateAll();
+        }
+
+        // เมื่อเปลี่ยนสินทรัพย์ / คู่เงิน
+        function onAssetChange() {
+            const assetKey = document.getElementById('asset-select').value;
+            const config = ASSET_CONFIG[assetKey];
+            const customBox = document.getElementById('custom-pip-box');
+            const infoBadge = document.getElementById('pip-info-badge');
+
+            if (assetKey === 'CUSTOM') {
+                customBox.classList.remove('hidden');
+                customBox.classList.add('grid');
+            } else {
+                customBox.classList.add('hidden');
+                customBox.classList.remove('grid');
+            }
+
+            infoBadge.textContent = config.desc;
+
+            // อัปเดตราคาตัวอย่างให้เหมาะสมกับสินทรัพย์ที่เลือก
+            document.getElementById('entry-price').value = config.defaultEntry;
+            if (state.direction === 'BUY') {
+                document.getElementById('sl-price').value = config.defaultSL;
+                document.getElementById('tp-price').value = config.defaultTP;
+            } else {
+                // สลับระยะสำหรับฝั่ง SELL
+                const slDiff = Math.abs(config.defaultEntry - config.defaultSL);
+                const tpDiff = Math.abs(config.defaultTP - config.defaultEntry);
+                document.getElementById('sl-price').value = (config.defaultEntry + slDiff).toFixed(config.decimals);
+                document.getElementById('tp-price').value = (config.defaultEntry - tpDiff).toFixed(config.decimals);
+            }
+
+            // คำนวณ Pips เริ่มต้นให้สอดคล้อง
+            const slPipsDefault = Math.round(Math.abs(config.defaultEntry - config.defaultSL) / config.pipSize);
+            document.getElementById('sl-pips').value = slPipsDefault;
+
+            calculateAll();
+        }
+
+        // สลับโหมดความเสี่ยง (% หรือ จำนวนเงิน)
+        function setRiskMode(mode) {
+            state.riskMode = mode;
+            const btnPct = document.getElementById('btn-risk-percent');
+            const btnMoney = document.getElementById('btn-risk-money');
+            const contPct = document.getElementById('risk-percent-container');
+            const contMoney = document.getElementById('risk-money-container');
+
+            if (mode === 'percent') {
+                btnPct.className = 'px-2.5 py-1 text-[11px] font-semibold rounded-md bg-sky-500 text-slate-950 transition-all';
+                btnMoney.className = 'px-2.5 py-1 text-[11px] font-semibold rounded-md text-slate-400 hover:text-white transition-all';
+                contPct.classList.remove('hidden');
+                contMoney.classList.add('hidden');
+            } else {
+                btnMoney.className = 'px-2.5 py-1 text-[11px] font-semibold rounded-md bg-sky-500 text-slate-950 transition-all';
+                btnPct.className = 'px-2.5 py-1 text-[11px] font-semibold rounded-md text-slate-400 hover:text-white transition-all';
+                contMoney.classList.remove('hidden');
+                contPct.classList.add('hidden');
+                
+                // ซิงค์จำนวนเงินเริ่มต้นจาก % ปัจจุบัน
+                const bal = parseFloat(document.getElementById('account-balance').value) || 0;
+                const pct = parseFloat(document.getElementById('risk-percent').value) || 1;
+                document.getElementById('risk-money').value = ((bal * pct) / 100).toFixed(2);
+            }
+            calculateAll();
+        }
+
+        // กดปุ่มลัด Risk %
+        function setQuickRisk(pct) {
+            if (state.riskMode !== 'percent') setRiskMode('percent');
+            document.getElementById('risk-percent').value = pct;
+            calculateAll();
+        }
+
+        // สลับทิศทาง BUY / SELL
+        function setDirection(dir) {
+            if (state.direction === dir) return;
+            state.direction = dir;
+            const btnBuy = document.getElementById('btn-dir-buy');
+            const btnSell = document.getElementById('btn-dir-sell');
+
+            if (dir === 'BUY') {
+                btnBuy.className = 'py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/20 transition-all';
+                btnSell.className = 'py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-slate-950 text-slate-400 border border-slate-800 hover:border-rose-500/50 hover:text-rose-400 transition-all';
+            } else {
+                btnSell.className = 'py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-rose-500 text-white shadow-lg shadow-rose-500/20 transition-all';
+                btnBuy.className = 'py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-slate-950 text-slate-400 border border-slate-800 hover:border-emerald-500/50 hover:text-emerald-400 transition-all';
+            }
+
+            // พลิกด้าน SL และ TP อัตโนมัติเพื่อให้ผู้ใช้สะดวกเวลาเปลี่ยนฝั่ง Buy/Sell
+            const entry = parseFloat(document.getElementById('entry-price').value) || 0;
+            const sl = parseFloat(document.getElementById('sl-price').value) || 0;
+            const tp = parseFloat(document.getElementById('tp-price').value) || 0;
+            const assetKey = document.getElementById('asset-select').value;
+            const decimals = ASSET_CONFIG[assetKey].decimals;
+
+            if (entry > 0 && sl > 0 && tp > 0) {
+                const slDiff = Math.abs(entry - sl);
+                const tpDiff = Math.abs(tp - entry);
+                if (dir === 'BUY') {
+                    document.getElementById('sl-price').value = (entry - slDiff).toFixed(decimals);
+                    document.getElementById('tp-price').value = (entry + tpDiff).toFixed(decimals);
+                } else {
+                    document.getElementById('sl-price').value = (entry + slDiff).toFixed(decimals);
+                    document.getElementById('tp-price').value = (entry - tpDiff).toFixed(decimals);
+                }
+            }
+            calculateAll();
+        }
+
+        // สลับโหมด Stop Loss (Price / Pips)
+        function setSlMode(mode) {
+            state.slMode = mode;
+            const btnPrice = document.getElementById('btn-sl-price');
+            const btnPips = document.getElementById('btn-sl-pips');
+            const contPrice = document.getElementById('sl-price-container');
+            const contPips = document.getElementById('sl-pips-container');
+
+            if (mode === 'price') {
+                btnPrice.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md bg-rose-500 text-white transition-all';
+                btnPips.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md text-slate-400 hover:text-white transition-all';
+                contPrice.classList.remove('hidden');
+                contPips.classList.add('hidden');
+            } else {
+                btnPips.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md bg-rose-500 text-white transition-all';
+                btnPrice.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md text-slate-400 hover:text-white transition-all';
+                contPips.classList.remove('hidden');
+                contPrice.classList.add('hidden');
+
+                // แปลงระยะ Price เป็น Pips ปัจจุบัน
+                const entry = parseFloat(document.getElementById('entry-price').value) || 0;
+                const sl = parseFloat(document.getElementById('sl-price').value) || 0;
+                const pipSize = getPipInfo().pipSize;
+                if (entry > 0 && sl > 0 && pipSize > 0) {
+                    document.getElementById('sl-pips').value = Math.round(Math.abs(entry - sl) / pipSize);
+                }
+            }
+            calculateAll();
+        }
+
+        // สลับโหมด Take Profit (Price / RR)
+        function setTpMode(mode) {
+            state.tpMode = mode;
+            const btnPrice = document.getElementById('btn-tp-price');
+            const btnRr = document.getElementById('btn-tp-rr');
+            const contPrice = document.getElementById('tp-price-container');
+            const contRr = document.getElementById('tp-rr-container');
+
+            if (mode === 'price') {
+                btnPrice.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-500 text-slate-950 transition-all';
+                btnRr.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md text-slate-400 hover:text-white transition-all';
+                contPrice.classList.remove('hidden');
+                contRr.classList.add('hidden');
+            } else {
+                btnRr.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-500 text-slate-950 transition-all';
+                btnPrice.className = 'px-2 py-0.5 text-[11px] font-semibold rounded-md text-slate-400 hover:text-white transition-all';
+                contRr.classList.remove('hidden');
+                contPrice.classList.add('hidden');
+            }
+            calculateAll();
+        }
+
+        // กดปุ่มลัดเป้าหมาย RR
+        function setQuickRR(rr) {
+            if (state.tpMode !== 'rr') setTpMode('rr');
+            document.getElementById('tp-rr').value = rr;
+            calculateAll();
+        }
+
+        // ดึงข้อมูล Pip Size และ Pip Value ของสินทรัพย์ที่เลือก
+        function getPipInfo() {
+            const assetKey = document.getElementById('asset-select').value;
+            if (assetKey === 'CUSTOM') {
+                const pipVal = parseFloat(document.getElementById('custom-pip-value').value) || 10;
+                const pipSz = parseFloat(document.getElementById('custom-pip-size').value) || 0.0001;
+                return { pipSize: pipSz, pipValueUSD: pipVal, decimals: 4, name: 'CUSTOM' };
+            }
+            const cfg = ASSET_CONFIG[assetKey];
+            // ปรับ Pip Value อัตโนมัติสำหรับคู่เงินที่มี USD อยู่ข้างหน้า (เช่น USDJPY, USDCAD, USDCHF) ตามราคา Entry
+            let dynamicPipValueUSD = cfg.pipValuePerLotUSD;
+            const entry = parseFloat(document.getElementById('entry-price').value);
+            if (entry > 0) {
+                if (assetKey === 'USDJPY') {
+                    // 1 lot = 100,000 USD, 1 pip = 0.01 JPY -> $1,000 / USDJPY
+                    dynamicPipValueUSD = 1000 / entry;
+                } else if (assetKey === 'USDCAD' || assetKey === 'USDCHF') {
+                    // 1 lot = 100,000 USD, 1 pip = 0.0001 -> $10 / Rate
+                    dynamicPipValueUSD = 10 / entry;
+                }
+            }
+            return {
+                pipSize: cfg.pipSize,
+                pipValueUSD: dynamicPipValueUSD,
+                decimals: cfg.decimals,
+                name: assetKey
+            };
+        }
+
+        // ฟังก์ชันหลักในการคำนวณทั้งหมดแบบเรียลไทม์
+        function calculateAll() {
+            const usdThbRate = parseFloat(document.getElementById('usd-thb-rate').value) || 34.50;
+            const balance = parseFloat(document.getElementById('account-balance').value) || 0;
+            const entryPrice = parseFloat(document.getElementById('entry-price').value) || 0;
+            const pipInfo = getPipInfo();
+
+            // 1. คำนวณความเสี่ยงเป็นเงินในสกุลบัญชี และแปลงเป็น USD
+            let riskAmountAccount = 0;
+            let riskPercent = 0;
+
+            if (state.riskMode === 'percent') {
+                riskPercent = parseFloat(document.getElementById('risk-percent').value) || 0;
+                riskAmountAccount = (balance * riskPercent) / 100;
+            } else {
+                riskAmountAccount = parseFloat(document.getElementById('risk-money').value) || 0;
+                riskPercent = balance > 0 ? (riskAmountAccount / balance) * 100 : 0;
+            }
+
+            const riskAmountUSD = state.currency === 'USD' ? riskAmountAccount : (riskAmountAccount / usdThbRate);
+            const riskAmountTHB = state.currency === 'THB' ? riskAmountAccount : (riskAmountAccount * usdThbRate);
+
+            // 2. คำนวณระยะ SL (ราคา และ Pips)
+            let slPrice = 0;
+            let slPips = 0;
+            let slPointsDiff = 0;
+
+            if (state.slMode === 'price') {
+                slPrice = parseFloat(document.getElementById('sl-price').value) || 0;
+                slPointsDiff = Math.abs(entryPrice - slPrice);
+                slPips = pipInfo.pipSize > 0 ? (slPointsDiff / pipInfo.pipSize) : 0;
+            } else {
+                slPips = parseFloat(document.getElementById('sl-pips').value) || 0;
+                slPointsDiff = slPips * pipInfo.pipSize;
+                slPrice = state.direction === 'BUY' ? (entryPrice - slPointsDiff) : (entryPrice + slPointsDiff);
+                // อัปเดตช่องราคา SL เงียบๆ เผื่อผู้ใช้สลับกลับ
+                document.getElementById('sl-price').value = slPrice.toFixed(pipInfo.decimals);
+            }
+
+            // 3. คำนวณระยะ TP (ราคา และ Pips) และ RR
+            let tpPrice = 0;
+            let tpPips = 0;
+            let tpPointsDiff = 0;
+            let rrRatio = 0;
+
+            if (state.tpMode === 'price') {
+                tpPrice = parseFloat(document.getElementById('tp-price').value) || 0;
+                tpPointsDiff = Math.abs(tpPrice - entryPrice);
+                tpPips = pipInfo.pipSize > 0 ? (tpPointsDiff / pipInfo.pipSize) : 0;
+                rrRatio = slPips > 0 ? (tpPips / slPips) : 0;
+            } else {
+                rrRatio = parseFloat(document.getElementById('tp-rr').value) || 0;
+                tpPips = slPips * rrRatio;
+                tpPointsDiff = tpPips * pipInfo.pipSize;
+                tpPrice = state.direction === 'BUY' ? (entryPrice + tpPointsDiff) : (entryPrice - tpPointsDiff);
+                document.getElementById('tp-price').value = tpPrice.toFixed(pipInfo.decimals);
+            }
+
+            // 4. ตรวจสอบความถูกต้องของทิศทางราคา (Validation)
+            const valAlert = document.getElementById('validation-alert');
+            const valMsg = document.getElementById('validation-message');
+            let isValid = true;
+
+            if (entryPrice <= 0 || slPips <= 0) {
+                isValid = false;
+                valMsg.textContent = 'กรุณากรอกราคา Entry และระยะ Stop Loss ให้มากกว่า 0';
+            } else if (state.direction === 'BUY') {
+                if (slPrice >= entryPrice) {
+                    isValid = false;
+                    valMsg.textContent = 'ฝั่ง BUY: ราคา Stop Loss ต้องต่ำกว่าราคา Entry';
+                } else if (tpPrice > 0 && tpPrice <= entryPrice) {
+                    isValid = false;
+                    valMsg.textContent = 'ฝั่ง BUY: ราคา Take Profit ต้องสูงกว่าราคา Entry';
+                }
+            } else if (state.direction === 'SELL') {
+                if (slPrice <= entryPrice) {
+                    isValid = false;
+                    valMsg.textContent = 'ฝั่ง SELL: ราคา Stop Loss ต้องสูงกว่าราคา Entry';
+                } else if (tpPrice > 0 && tpPrice >= entryPrice) {
+                    isValid = false;
+                    valMsg.textContent = 'ฝั่ง SELL: ราคา Take Profit ต้องต่ำกว่าราคา Entry';
+                }
+            }
+
+            if (!isValid) {
+                valAlert.classList.remove('hidden');
+            } else {
+                valAlert.classList.add('hidden');
+            }
+
+            // 5. คำนวณ Lot Size ที่เหมาะสม
+            // สูตร: Lot Size = Risk (USD) / (SL Pips * Pip Value ต่อ 1 Lot (USD))
+            let lotSize = 0;
+            if (isValid && slPips > 0 && pipInfo.pipValueUSD > 0) {
+                lotSize = riskAmountUSD / (slPips * pipInfo.pipValueUSD);
+            }
+
+            // 6. คำนวณกำไรคาดหวังเมื่อถึง TP
+            const rewardAmountAccount = riskAmountAccount * rrRatio;
+            const rewardAmountUSD = riskAmountUSD * rrRatio;
+            const rewardAmountTHB = riskAmountTHB * rrRatio;
+            const rewardPercent = riskPercent * rrRatio;
+
+            // 7. อัปเดต UI ส่วนแสดงผลลัพธ์หลัก
+            const lotDisplay = lotSize > 0 ? lotSize.toFixed(2) : '0.00';
+            document.getElementById('res-lot-size').textContent = lotDisplay;
+            document.getElementById('res-std-lot').textContent = lotSize.toFixed(2);
+            document.getElementById('res-mini-lot').textContent = (lotSize * 10).toFixed(2);
+            document.getElementById('res-micro-lot').textContent = (lotSize * 100).toFixed(1);
+
+            // อัปเดต RR และแถบกราฟิก
+            document.getElementById('res-rr-ratio').textContent = isValid ? rrRatio.toFixed(2) : '0.00';
+            const rrBadge = document.getElementById('rr-badge');
+            const rrTextEl = document.getElementById('res-rr-ratio');
+
+            if (!isValid || rrRatio <= 0) {
+                rrBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-400 border border-slate-700';
+                rrBadge.textContent = 'รอข้อมูลที่ถูกต้อง';
+                rrTextEl.className = 'text-4xl sm:text-5xl font-extrabold font-mono text-slate-500 tracking-tight';
+            } else if (rrRatio < 1) {
+                rrBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30';
+                rrBadge.textContent = 'ต่ำกว่า 1:1 (ไม่คุ้มเสี่ยง)';
+                rrTextEl.className = 'text-4xl sm:text-5xl font-extrabold font-mono text-rose-400 tracking-tight';
+            } else if (rrRatio < 2) {
+                rrBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30';
+                rrBadge.textContent = 'ปานกลาง (พอใช้ได้)';
+                rrTextEl.className = 'text-4xl sm:text-5xl font-extrabold font-mono text-amber-400 tracking-tight';
+            } else if (rrRatio < 3) {
+                rrBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+                rrBadge.textContent = 'ดีมาก (คุ้มค่าเสี่ยง)';
+                rrTextEl.className = 'text-4xl sm:text-5xl font-extrabold font-mono text-emerald-400 tracking-tight';
+            } else {
+                rrBadge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30';
+                rrBadge.textContent = 'ยอดเยี่ยม (Super RR)';
+                rrTextEl.className = 'text-4xl sm:text-5xl font-extrabold font-mono text-sky-400 tracking-tight';
+            }
+
+            // คำนวณสัดส่วนแถบ Risk vs Reward
+            const totalUnits = 1 + (isValid && rrRatio > 0 ? rrRatio : 0);
+            const riskBarPct = (1 / totalUnits) * 100;
+            const rewardBarPct = 100 - riskBarPct;
+            document.getElementById('bar-risk-pct').textContent = `${riskBarPct.toFixed(1)}%`;
+            document.getElementById('bar-reward-pct').textContent = `${rewardBarPct.toFixed(1)}%`;
+            document.getElementById('bar-risk-fill').style.width = `${riskBarPct}%`;
+            document.getElementById('bar-reward-fill').style.width = `${rewardBarPct}%`;
+
+            // อัปเดตสรุปตัวเลขทางการเงิน
+            const currSymbol = state.currency === 'USD' ? '$' : '฿';
+            document.getElementById('res-risk-pct-badge').textContent = `-${riskPercent.toFixed(2)}%`;
+            document.getElementById('res-reward-pct-badge').textContent = `+${rewardPercent.toFixed(2)}%`;
+
+            if (state.currency === 'USD') {
+                document.getElementById('res-risk-primary').textContent = `-$${formatNumber(riskAmountUSD, 2)}`;
+                document.getElementById('res-risk-secondary').textContent = `≈ -${formatNumber(riskAmountTHB, 2)} THB`;
+                document.getElementById('res-reward-primary').textContent = `+$${formatNumber(rewardAmountUSD, 2)}`;
+                document.getElementById('res-reward-secondary').textContent = `≈ +${formatNumber(rewardAmountTHB, 2)} THB`;
+            } else {
+                document.getElementById('res-risk-primary').textContent = `-฿${formatNumber(riskAmountTHB, 2)}`;
+                document.getElementById('res-risk-secondary').textContent = `≈ -$${formatNumber(riskAmountUSD, 2)} USD`;
+                document.getElementById('res-reward-primary').textContent = `+฿${formatNumber(rewardAmountTHB, 2)}`;
+                document.getElementById('res-reward-secondary').textContent = `≈ +$${formatNumber(rewardAmountUSD, 2)} USD`;
+            }
+
+            // อัปเดตระยะ SL/TP และพอร์ตคงเหลือ
+            document.getElementById('res-sl-dist').textContent = `${formatNumber(slPips, 1)} Pips`;
+            document.getElementById('res-sl-points').textContent = `${slPointsDiff.toFixed(pipInfo.decimals)} จุดราคา`;
+            document.getElementById('res-tp-dist').textContent = `${formatNumber(tpPips, 1)} Pips`;
+            document.getElementById('res-tp-points').textContent = `${tpPointsDiff.toFixed(pipInfo.decimals)} จุดราคา`;
+
+            const balAfterLoss = Math.max(0, balance - riskAmountAccount);
+            const balAfterWin = balance + rewardAmountAccount;
+            document.getElementById('res-bal-loss').textContent = `${currSymbol}${formatNumber(balAfterLoss, 2)}`;
+            document.getElementById('res-bal-loss-sub').textContent = `ลดลง ${riskPercent.toFixed(2)}%`;
+            document.getElementById('res-bal-win').textContent = `${currSymbol}${formatNumber(balAfterWin, 2)}`;
+            document.getElementById('res-bal-win-sub').textContent = `เพิ่มขึ้น +${rewardPercent.toFixed(2)}%`;
+
+            // เก็บผลลัพธ์ล่าสุดไว้ใช้งานต่อ
+            state.lastResult = {
+                isValid,
+                asset: pipInfo.name,
+                direction: state.direction,
+                entryPrice: entryPrice.toFixed(pipInfo.decimals),
+                slPrice: slPrice.toFixed(pipInfo.decimals),
+                tpPrice: tpPrice.toFixed(pipInfo.decimals),
+                lotSize: lotDisplay,
+                rrRatio: rrRatio.toFixed(2),
+                riskFormatted: `${currSymbol}${formatNumber(riskAmountAccount, 2)} (${riskPercent.toFixed(1)}%)`,
+                rewardFormatted: `${currSymbol}${formatNumber(rewardAmountAccount, 2)}`
+            };
+
+            // 8. อัปเดตตารางจำลองสถานการณ์ (Simulators)
+            updateSimulators(balance, riskAmountAccount, riskPercent, rrRatio, currSymbol);
+        }
+
+        // ฟังก์ชันอัปเดตตารางจำลอง Win Rate vs RR และ Consecutive Loss Drawdown
+        function updateSimulators(balance, riskAmount, riskPercent, rrRatio, currSymbol) {
+            // 1) คำนวณ Breakeven Win Rate = 1 / (1 + RR)
+            const breakevenRate = rrRatio > 0 ? (1 / (1 + rrRatio)) * 100 : 100;
+            document.getElementById('sim-breakeven-rate').textContent = rrRatio > 0 ? `${breakevenRate.toFixed(2)}%` : '-';
+
+            const winRates = [30, 40, 50, 60, 70];
+            const winrateBody = document.getElementById('winrate-sim-body');
+            winrateBody.innerHTML = '';
+
+            winRates.forEach(wr => {
+                // จำลอง 10 ไม้
+                const wins10 = 10 * (wr / 100);
+                const losses10 = 10 - wins10;
+                const net10 = (wins10 * riskAmount * rrRatio) - (losses10 * riskAmount);
+
+                // จำลอง 20 ไม้
+                const wins20 = 20 * (wr / 100);
+                const losses20 = 20 - wins20;
+                const net20 = (wins20 * riskAmount * rrRatio) - (losses20 * riskAmount);
+                const growth20Pct = balance > 0 ? (net20 / balance) * 100 : 0;
+
+                const isProfitable = net20 > 0.01;
+                const isBreakeven = Math.abs(net20) <= 0.01;
+
+                const statusBadge = isProfitable 
+                    ? `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 text-[10px]">ทำกำไรได้</span>`
+                    : isBreakeven
+                    ? `<span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/20 text-[10px]">เท่าทุน</span>`
+                    : `<span class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/20 text-[10px]">ขาดทุนสุทธิ</span>`;
+
+                const net10Color = net10 >= 0 ? 'text-emerald-400' : 'text-rose-400';
+                const net20Color = net20 >= 0 ? 'text-emerald-400' : 'text-rose-400';
+                const net10Sign = net10 > 0 ? '+' : '';
+                const net20Sign = net20 > 0 ? '+' : '';
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-850/60 transition-colors';
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3 font-bold text-white">${wr}%</td>
+                    <td class="py-2.5 px-3">${statusBadge}</td>
+                    <td class="py-2.5 px-3 text-right font-semibold ${net10Color}">${net10Sign}${currSymbol}${formatNumber(net10, 2)}</td>
+                    <td class="py-2.5 px-3 text-right font-bold ${net20Color}">${net20Sign}${currSymbol}${formatNumber(net20, 2)}</td>
+                    <td class="py-2.5 px-3 text-right font-semibold ${net20Color}">${net20Sign}${growth20Pct.toFixed(1)}%</td>
+                `;
+                winrateBody.appendChild(tr);
+            });
+
+            // 2) ตารางจำลองการแพ้ติดต่อกัน (Consecutive Loss Drawdown: 3, 5, 10 ครั้ง)
+            const streaks = [3, 5, 10];
+            const drawdownBody = document.getElementById('drawdown-sim-body');
+            drawdownBody.innerHTML = '';
+
+            streaks.forEach(count => {
+                // คำนวณแบบ Fixed Risk % (หรือ Fixed Amount ตามโหมดที่เลือก)
+                let remainingBal = balance;
+                if (state.riskMode === 'percent') {
+                    // Compounding drawdown: Balance * (1 - risk%)^n
+                    remainingBal = balance * Math.pow(1 - (riskPercent / 100), count);
+                } else {
+                    remainingBal = Math.max(0, balance - (riskAmount * count));
+                }
+
+                const lostAmount = balance - remainingBal;
+                const lostPct = balance > 0 ? (lostAmount / balance) * 100 : 0;
+
+                const severityColor = lostPct >= 40 ? 'text-rose-500 font-bold' : lostPct >= 20 ? 'text-amber-400 font-semibold' : 'text-slate-300';
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-850/60 transition-colors';
+                tr.innerHTML = `
+                    <td class="py-3 px-3">
+                        <span class="inline-flex items-center gap-1.5 font-semibold text-rose-400">
+                            <i class="fa-solid fa-xmark text-[10px]"></i> แพ้ติดกัน ${count} ไม้
+                        </span>
+                    </td>
+                    <td class="py-3 px-3 text-right font-bold text-white">${currSymbol}${formatNumber(remainingBal, 2)}</td>
+                    <td class="py-3 px-3 text-right ${severityColor}">-${currSymbol}${formatNumber(lostAmount, 2)} (-${lostPct.toFixed(1)}%)</td>
+                `;
+                drawdownBody.appendChild(tr);
+            });
+        }
+
+        // คัดลอกขนาด Lot ไปยัง Clipboard (รองรับ iFrame ด้วย document.execCommand)
+        function copyLotSize() {
+            const lotText = document.getElementById('res-lot-size').textContent;
+            const tempInput = document.createElement('input');
+            tempInput.value = lotText;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast(`คัดลอกขนาด Lot (${lotText}) เรียบร้อยแล้ว!`, 'success');
+            } catch (err) {
+                showToast('ไม่สามารถคัดลอกได้ กรุณาคัดลอกตัวเลขด้วยตนเอง', 'error');
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        // แชร์ลิงก์เว็บไซต์ให้เพื่อน (รองรับทั้งมือถือและคอมพิวเตอร์)
+        function shareWebApp() {
+            const shareUrl = window.location.href;
+            if (navigator.share && !shareUrl.startsWith('file:') && !shareUrl.startsWith('about:')) {
+                navigator.share({
+                    title: 'ProTrade Risk Calc - เครื่องคำนวณ Lot Size & RR',
+                    text: 'ลองใช้เครื่องมือคำนวณ Lot Size และบริหารความเสี่ยงการเทรดตัวนี้ดู ใช้งานง่ายมาก!',
+                    url: shareUrl
+                }).catch(() => {});
+            } else {
+                const tempInput = document.createElement('input');
+                tempInput.value = shareUrl;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                try {
+                    document.execCommand('copy');
+                    showToast('คัดลอกลิงก์เว็บไซต์เรียบร้อยแล้ว ส่งให้เพื่อนได้เลย!', 'success');
+                } catch (err) {
+                    showToast('คัดลอกลิงก์จากแถบ Address Bar ด้านบนเพื่อแชร์ได้เลยครับ', 'info');
+                }
+                document.body.removeChild(tempInput);
+            }
+        }
+
+        // บันทึกแผนการเทรดลง LocalStorage
+        function saveTradePlan() {
+            if (!state.lastResult || !state.lastResult.isValid || parseFloat(state.lastResult.lotSize) <= 0) {
+                showToast('ไม่สามารถบันทึกได้ กรุณาตรวจสอบข้อมูลราคาและระยะ SL ให้ถูกต้อง', 'error');
+                return;
+            }
+
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
+            
+            const newRecord = {
+                id: Date.now(),
+                time: timeStr,
+                ...state.lastResult
+            };
+
+            let history = [];
+            try {
+                history = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            } catch (e) {
+                history = [];
+            }
+
+            history.unshift(newRecord);
+            // เก็บสูงสุด 20 รายการล่าสุด
+            if (history.length > 20) history = history.slice(0, 20);
+
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+            renderHistory();
+            showToast('บันทึกแผนการเทรดลงในประวัติเรียบร้อยแล้ว', 'info');
+        }
+
+        // แสดงผลตารางประวัติการเทรด
+        function renderHistory() {
+            const tbody = document.getElementById('history-table-body');
+            let history = [];
+            try {
+                history = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            } catch (e) {
+                history = [];
+            }
+
+            if (history.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="py-8 text-center text-slate-500 font-sans">
+                            <i class="fa-regular fa-folder-open text-2xl mb-2 block text-slate-600"></i>
+                            ยังไม่มีรายการแผนการเทรดที่บันทึกไว้ กดปุ่ม <span class="text-sky-400">"บันทึกแผนการเทรดนี้"</span> ด้านบนเพื่อเก็บข้อมูลเปรียบเทียบ
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = '';
+            history.forEach(item => {
+                const dirBadge = item.direction === 'BUY'
+                    ? `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-bold text-[10px]">BUY</span>`
+                    : `<span class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-400 font-bold text-[10px]">SELL</span>`;
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-850/60 transition-colors';
+                tr.innerHTML = `
+                    <td class="py-3 px-3 text-slate-400 whitespace-nowrap">${item.time}</td>
+                    <td class="py-3 px-3 font-bold text-white whitespace-nowrap">${item.asset}</td>
+                    <td class="py-3 px-3 whitespace-nowrap">${dirBadge}</td>
+                    <td class="py-3 px-3 text-right whitespace-nowrap text-[11px]">
+                        <span class="text-slate-200">${item.entryPrice}</span> / 
+                        <span class="text-rose-400">${item.slPrice}</span> / 
+                        <span class="text-emerald-400">${item.tpPrice}</span>
+                    </td>
+                    <td class="py-3 px-3 text-right font-extrabold text-amber-400 text-sm whitespace-nowrap">${item.lotSize}</td>
+                    <td class="py-3 px-3 text-right text-rose-400 whitespace-nowrap">${item.riskFormatted}</td>
+                    <td class="py-3 px-3 text-right text-emerald-400 whitespace-nowrap">+${item.rewardFormatted}</td>
+                    <td class="py-3 px-3 text-center font-bold text-sky-400 whitespace-nowrap">1 : ${item.rrRatio}</td>
+                    <td class="py-3 px-3 text-center">
+                        <button type="button" onclick="deleteHistoryItem(${item.id})" title="ลบรายการนี้" class="text-slate-500 hover:text-rose-400 p-1.5 rounded-lg hover:bg-rose-500/10 transition-colors cursor-pointer">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // ลบประวัติทีละรายการ
+        function deleteHistoryItem(id) {
+            let history = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            history = history.filter(item => item.id !== id);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+            renderHistory();
+            showToast('ลบรายการแผนการเทรดแล้ว', 'info');
+        }
+
+        // ลบประวัติทั้งหมด
+        function clearAllHistory() {
+            const history = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            if (history.length === 0) {
+                showToast('ไม่มีรายการประวัติให้ลบ', 'info');
+                return;
+            }
+            localStorage.removeItem(STORAGE_KEY);
+            renderHistory();
+            showToast('ล้างประวัติแผนการเทรดทั้งหมดเรียบร้อยแล้ว', 'success');
+        }
+
+        // รีเซ็ตค่ากลับไปเป็นค่าเริ่มต้น
+        function resetDefaults() {
+            document.getElementById('asset-select').value = 'XAUUSD';
+            document.getElementById('usd-thb-rate').value = '34.50';
+            setAccountCurrency('USD');
+            document.getElementById('account-balance').value = '1000';
+            setRiskMode('percent');
+            document.getElementById('risk-percent').value = '1';
+            setDirection('BUY');
+            setSlMode('price');
+            setTpMode('price');
+            onAssetChange();
+            showToast('รีเซ็ตค่าเริ่มต้นเรียบร้อยแล้ว', 'info');
+        }
+
+        // เริ่มต้นทำงานเมื่อโหลดหน้าเว็บเสร็จสมบูรณ์
+        window.onload = function() {
+            onAssetChange();
+            renderHistory();
+        };
+    </script>
+</body>
+</html>
