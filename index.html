@@ -609,6 +609,15 @@ html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {backg
                             <span class="text-xs font-bold text-amber-400">Standard Lots</span>
                         </div>
 
+                        <div class="flex items-center justify-between gap-2 mb-2 text-[11px] text-slate-400">
+                            <span>Lot ขั้นต่ำของโบรกเกอร์</span>
+                            <div class="flex rounded-lg bg-slate-950 p-0.5 border border-slate-800">
+                                <button type="button" id="btn-step-01" onclick="setLotStep(0.01)" class="px-2.5 py-0.5 text-[11px] font-bold rounded bg-amber-500 text-slate-950 cursor-pointer">0.01</button>
+                                <button type="button" id="btn-step-001" onclick="setLotStep(0.001)" class="px-2.5 py-0.5 text-[11px] font-bold rounded text-slate-400 hover:text-white cursor-pointer">0.001</button>
+                            </div>
+                        </div>
+                        <div id="lot-note" class="hidden mb-2 text-[11px] leading-snug text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1.5"></div>
+
                         <div class="grid grid-cols-3 gap-1.5 pt-2.5 border-t border-slate-800 text-center">
                             <div class="bg-slate-950/80 rounded-lg py-1.5 px-1">
                                 <div class="text-[10px] text-slate-400">Standard</div>
@@ -977,7 +986,7 @@ html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {backg
 
                     <div class="min-w-0">
                         <label class="block text-[10px] text-slate-400 mb-1">Lot Size</label>
-                        <input type="number" id="j-lot" value="0.02" step="0.01" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 font-mono font-bold text-amber-400 focus:outline-none focus:border-sky-500">
+                        <input type="number" id="j-lot" value="0.02" step="0.001" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 font-mono font-bold text-amber-400 focus:outline-none focus:border-sky-500">
                     </div>
 
                     <div class="min-w-0">
@@ -1593,18 +1602,33 @@ html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {backg
             if (slPips > 0 && spec.pipValuePerLotUSD > 0) {
                 lotSize = riskMoneyUSD / (slPips * spec.pipValuePerLotUSD);
             }
-            const roundedLot = Math.max(0.01, Math.floor(lotSize * 100) / 100);
-            const finalLot = lotSize > 0 ? (lotSize < 0.01 ? Number(lotSize.toFixed(2)) : roundedLot) : 0;
+            const lotStep = Number(state.lotStep) || 0.01;
+            const lotDec = lotStep < 0.01 ? 3 : 2;
+            const roundedLot = Math.max(lotStep, Number((Math.floor(lotSize / lotStep + 1e-9) * lotStep).toFixed(lotDec)));
+            const finalLot = lotSize > 0 ? roundedLot : 0;
 
             const actualRiskUSD = finalLot * slPips * spec.pipValuePerLotUSD;
+            const realRiskPct = balanceUSD > 0 ? (actualRiskUSD / balanceUSD) * 100 : 0;
             const rewardUSD = finalLot * tpPips * spec.pipValuePerLotUSD;
             const rrRatio = slPoints > 0 ? (tpPoints / slPoints) : 0;
             const rewardPctActual = balanceUSD > 0 ? (rewardUSD / balanceUSD) * 100 : 0;
 
-            document.getElementById('res-lot-size').textContent = finalLot.toFixed(2);
-            document.getElementById('res-std-lot').textContent = finalLot.toFixed(2);
+            document.getElementById('res-lot-size').textContent = finalLot.toFixed(lotDec);
+            document.getElementById('res-std-lot').textContent = finalLot.toFixed(lotDec);
             document.getElementById('res-mini-lot').textContent = (finalLot * 10).toFixed(2);
             document.getElementById('res-micro-lot').textContent = (finalLot * 100).toFixed(2);
+
+            const lotNote = document.getElementById('lot-note');
+            if (lotNote) {
+                let noteText = '';
+                if (lotSize > 0 && lotSize < lotStep) {
+                    noteText = `Lot ตามสูตร ${lotSize.toFixed(4)} ต่ำกว่าขั้นต่ำของโบรก ${lotStep} — ถ้าเข้า ${lotStep} จะเสี่ยงจริง ${realRiskPct.toFixed(2)}% ของพอร์ต ลองลดระยะ SL หรือเพิ่มทุน/ความเสี่ยง`;
+                } else if (!(lotSize > 0)) {
+                    noteText = 'กรอกทุน ความเสี่ยง และระยะ Stop Loss ให้มากกว่า 0 เพื่อคำนวณ Lot';
+                }
+                lotNote.textContent = noteText;
+                lotNote.classList.toggle('hidden', noteText === '');
+            }
 
             document.getElementById('res-rr-ratio').textContent = rrRatio.toFixed(2);
             const rrBadge = document.getElementById('rr-badge');
@@ -1631,7 +1655,7 @@ html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {backg
             const rewardFormatted = formatMoney(rewardUSD, usdThbRate, true);
             document.getElementById('res-risk-primary').textContent = riskFormatted.primary;
             document.getElementById('res-risk-secondary').textContent = riskFormatted.secondary;
-            document.getElementById('res-risk-pct-badge').textContent = `-${riskPctActual.toFixed(2)}%`;
+            document.getElementById('res-risk-pct-badge').textContent = `-${realRiskPct.toFixed(2)}%`;
 
             document.getElementById('res-reward-primary').textContent = rewardFormatted.primary;
             document.getElementById('res-reward-secondary').textContent = rewardFormatted.secondary;
@@ -1648,14 +1672,14 @@ html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {backg
             const balWinFmt = formatMoney(balAfterWinUSD, usdThbRate, false);
 
             document.getElementById('res-bal-loss').textContent = balLossFmt.primary;
-            document.getElementById('res-bal-loss-sub').textContent = `-${riskPctActual.toFixed(2)}%`;
+            document.getElementById('res-bal-loss-sub').textContent = `-${realRiskPct.toFixed(2)}%`;
             document.getElementById('res-bal-win').textContent = balWinFmt.primary;
             document.getElementById('res-bal-win-sub').textContent = `+${rewardPctActual.toFixed(2)}%`;
 
             state.lastCalc = {
                 asset: spec.key,
                 direction: state.direction,
-                lot: finalLot.toFixed(2),
+                lot: finalLot.toFixed(lotDec),
                 entry: entry.toFixed(spec.decimals),
                 sl: slPrice.toFixed(spec.decimals),
                 tp: tpPrice.toFixed(spec.decimals),
@@ -2061,7 +2085,7 @@ html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {backg
                         <div class="font-bold text-white">${escapeHtml(item.asset)}</div>
                         <div class="text-[10px]">${sideBadge}</div>
                     </td>
-                    <td class="py-2.5 px-2.5 text-right font-mono font-bold text-amber-400">${Number(item.lot).toFixed(2)}</td>
+                    <td class="py-2.5 px-2.5 text-right font-mono font-bold text-amber-400">${Number(item.lot).toFixed(Number(item.lot) < 0.01 ? 3 : 2)}</td>
                     <td class="py-2.5 px-2.5 text-right font-mono text-[11px] whitespace-nowrap">
                         <div class="text-slate-200">E: ${item.entry}</div>
                         <div class="text-rose-400 text-[10px]">SL: ${item.sl}</div>
@@ -2476,8 +2500,25 @@ html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {backg
             return map;
         }
 
+        function setLotStep(step, silent) {
+            state.lotStep = step;
+            try { localStorage.setItem('protrade_lotstep_v1', String(step)); } catch (e) {}
+            const on = 'px-2.5 py-0.5 text-[11px] font-bold rounded bg-amber-500 text-slate-950 cursor-pointer';
+            const off = 'px-2.5 py-0.5 text-[11px] font-bold rounded text-slate-400 hover:text-white cursor-pointer';
+            document.getElementById('btn-step-01').className = step === 0.01 ? on : off;
+            document.getElementById('btn-step-001').className = step === 0.001 ? on : off;
+            if (!silent) calculateAll();
+        }
+
+        function initLotStep() {
+            let saved = null;
+            try { saved = parseFloat(localStorage.getItem('protrade_lotstep_v1')); } catch (e) {}
+            setLotStep(saved === 0.001 ? 0.001 : 0.01, true);
+        }
+
         window.onload = function() {
             applyTheme(getTheme());
+            initLotStep();
             loadSavedRate();
             loadChecklist();
             onAssetChange();
