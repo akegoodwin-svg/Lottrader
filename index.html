@@ -837,6 +837,9 @@ html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {backg
                             <i class="fa-solid fa-wallet text-emerald-400"></i> ทุนพอร์ตของฉัน
                         </h2>
                         <p class="text-[11px] text-slate-400">ยอดคงเหลือ = ทุนเริ่มต้น ± ฝาก/ถอน + ผลแพ้ชนะที่ปิดแล้ว</p>
+                        <button type="button" id="btn-acct-reset" onclick="resetAccount()" class="mt-1.5 text-[11px] bg-rose-500/10 hover:bg-rose-500 text-rose-400 hover:text-white border border-rose-500/30 px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition-all cursor-pointer">
+                            <i class="fa-solid fa-rotate-left"></i> <span id="btn-acct-reset-label">รีเซ็ตทุน / ฝาก-ถอน</span>
+                        </button>
                     </div>
                     <label class="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none">
                         <input type="checkbox" id="acct-autosync" onchange="toggleAccountSync(this)" class="w-4 h-4 accent-emerald-500 cursor-pointer shrink-0">
@@ -2433,6 +2436,29 @@ html.light [class^="bg-slate-950/"], html.light [class*=" bg-slate-950/"] {backg
             saveAccount();
             renderAccount();
             if (cb.checked) showToast('หน้าคำนวณ Lot จะใช้ยอดคงเหลือเป็นทุนอัตโนมัติ', 'success');
+        }
+
+        let acctResetTimer = null;
+        function resetAccount() {
+            const label = document.getElementById('btn-acct-reset-label');
+            if (!acctResetTimer) {
+                if (label) label.textContent = 'กดอีกครั้งเพื่อยืนยันล้างทุน';
+                acctResetTimer = setTimeout(() => {
+                    acctResetTimer = null;
+                    if (label) label.textContent = 'รีเซ็ตทุน / ฝาก-ถอน';
+                }, 3500);
+                showToast('กดปุ่มอีกครั้งภายใน 3 วินาทีเพื่อยืนยัน (ประวัติเทรดไม่ถูกลบ)', 'warning');
+                return;
+            }
+            clearTimeout(acctResetTimer);
+            acctResetTimer = null;
+            if (label) label.textContent = 'รีเซ็ตทุน / ฝาก-ถอน';
+            account = { startUSD: null, adjustments: [], autoSync: false };
+            saveAccount();
+            document.getElementById('acct-start').value = '';
+            document.getElementById('acct-adj').value = '';
+            renderAccount();
+            showToast('รีเซ็ตทุนและรายการฝาก/ถอนแล้ว', 'success');
         }
 
         function computeRunningBalances() {
